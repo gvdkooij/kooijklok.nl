@@ -1,0 +1,179 @@
+<?php
+declare(strict_types=1);
+ini_set('display_errors','0');
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+header('Referrer-Policy: no-referrer');
+date_default_timezone_set('Europe/Amsterdam');
+umask(0077);
+const DIR=__DIR__.'/klok-prive/';
+function out($data=[], $status=200){http_response_code($status);echo json_encode($data,JSON_UNESCAPED_UNICODE);exit;}
+function fail($s,$code=400){out(['error'=>$s],$code);}
+function putfile($name,$data){
+ $t=DIR.bin2hex(random_bytes(16)).'.tmp';
+ if(file_put_contents($t,$data)!==strlen($data)||!rename($t,DIR.$name))fail('Opslaan mislukt.',500);
+}
+function getj($name,$fallback=[]){return is_file(DIR.$name)?json_decode(file_get_contents(DIR.$name),true,512,JSON_THROW_ON_ERROR):$fallback;}
+function savej($name,$data){putfile($name,json_encode($data,JSON_THROW_ON_ERROR));}
+function token(){return bin2hex(random_bytes(32));}
+function digest($s){return hash('sha256',$s);}
+function shortid(){return bin2hex(random_bytes(12));}
+function validid($s){return is_string($s)&&preg_match('/^[a-f0-9]{24}$/D',$s);}
+function label($s,$max=100){if(!is_string($s)||!trim($s)||strlen($s)>$max)fail('Controleer de naam of titel.');return trim($s);}
+function hm($t){if(!is_string($t)||!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$t))fail('Controleer de tijd.');return $t;}
+function datefield($s){if(!$s)return '';if(!is_string($s)||strlen($s)!=10||date('Y-m-d',strtotime($s)?:0)!==$s)fail('Controleer de datum.');return $s;}
+function google($url){
+ if(!is_string($url)||strlen($url)>1400||!preg_match('~^https://calendar\.google\.com/calendar/ical/[a-zA-Z0-9_.%+@-]+/(?:private-[a-zA-Z0-9_-]+|public)/basic\.ics$~D',$url))fail('Plak het geheime iCal-adres uit Google Agenda.');
+ $c=curl_init($url);$buf='';
+ curl_setopt_array($c,[CURLOPT_TIMEOUT=>12,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$buf){if(strlen($buf)+strlen($chunk)>8388608)return 0;$buf.=$chunk;return strlen($chunk);}]);
+ if(!curl_exec($c)||curl_getinfo($c,CURLINFO_RESPONSE_CODE)!==200||!str_contains(substr($buf,0,100),'BEGIN:VCALENDAR'))return false;
+ return $buf;
+}
+$action=$_GET['do']??'';
+$post=$_SERVER['REQUEST_METHOD']==='POST';
+if(!$post&&!in_array($action,['photo','state','calendar','view','signals']))fail('POST vereist.',405);
+if($post&&($_SERVER['HTTP_X_KLOK']??'')!=='1')fail('Ongeldig verzoek.',403);
+if(isset($_SERVER['HTTP_ORIGIN'])&&$_SERVER['HTTP_ORIGIN']!=='https://kooijklok.nl')fail('Verkeerde herkomst.',403);
+if(($_SERVER['CONTENT_LENGTH']??0)>6000000)fail('Bestand te groot.',413);
+$b=$_POST?:json_decode(file_get_contents('php://input'),true);
+if(!is_array($b))$b=[];
+if(!is_dir(DIR)&&!@mkdir(DIR,0700)&&!is_dir(DIR))fail('Privémap ontbreekt.',503);
+$lock=fopen(DIR.'lock','c');
+if(!$lock||!flock($lock,LOCK_EX))fail('Opslag niet beschikbaar.',503);
+$a=getj('account.json');
+$now=time();
+if(!$a){
+ if($action!=='init'||!hash_equals('9cf9e45d8ee3684597fea3238028dbc272803a265cf3409dfa250522bfc825a1',digest($b['key']??'')))fail('Nog niet ingericht.',503);
+ $a=['user'=>'beheer','hash'=>password_hash($b['pass'],PASSWORD_DEFAULT),'agent'=>digest($b['agent']),'sessions'=>[]];
+ savej('account.json',$a);out(['ok'=>true]);
+}
+$s=getj('state.json',['night'=>['on'=>false,'start'=>'22:00','end'=>'07:00'],'albums'=>[],'photos'=>[],'rules'=>[],'seconds'=>30,'message'=>'','agenda'=>'']);
+function cookieK($name,$val,$expires){setcookie('__Host-'.$name,$val,['expires'=>$expires,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);}
+function rate($name,$limit){
+ global $now;
+ $file='rate-'.$name.'.json';
+ $list=array_filter(getj($file),fn($ts)=>$ts>$now-600);
+ if(count($list)>=$limit)fail('Te veel pogingen. Probeer het over 10 minuten opnieuw.',429);
+ $list[]=$now;savej($file,array_values($list));
+}
+function login(){
+ global $a,$now;
+ $key=token();$end=$now+43200;
+ $a['sessions']=array_slice(array_filter($a['sessions'],fn($v)=>$v>$now),-9,null,true);
+ $a['sessions'][digest($key)]=$end;
+ savej('account.json',$a);cookieK('beheer',$key,$end);out(['ok'=>true]);
+}
+$session=digest($_COOKIE['__Host-beheer']??'');
+$admin=($a['sessions'][$session]??0)>$now;
+$device=isset($a['device'])&&hash_equals($a['device'],digest($_COOKIE['__Host-klok']??''));
+if($action==='login'){
+ rate('login-'.substr(digest($_SERVER['REMOTE_ADDR']),0,20),12);
+ if(!password_verify($b['pass']??'',$a['hash'])||$b['user']!==$a['user'])fail('Onjuiste gebruikersnaam of wachtwoord.',401);
+ login();
+}
+if($action==='agent'){
+ if(!hash_equals($a['agent'],digest($b['key']??'')))fail('Geen toegang.',403);
+ touch(DIR.'agent-seen');out($s['night']);
+}
+if($action==='pair'){
+ rate('pair',15);
+ if(($a['until']??0)<$now||!hash_equals($a['pair'],digest((string)($b['code']??''))))fail('Code onjuist of verlopen.');
+ unset($a['until'],$a['pair']);$key=token();$a['device']=digest($key);savej('account.json',$a);
+ cookieK('klok',$key,$now+31536000);out(['ok'=>true]);
+}
+if(!$admin&&!$device)fail('Log in om verder te gaan.',401);
+if($action==='photo'){
+ $id=$_GET['id']??'';
+ if(!validid($id)||!isset($s['photos'][$id]))fail('Foto ontbreekt.',404);
+ $file=DIR.$id.'.jpg';$fp=fopen($file,'rb');flock($lock,LOCK_UN);
+ header('Content-Type: image/jpeg');fpassthru($fp);exit;
+}
+if($action==='calendar'){
+ if(!$s['agenda'])out(['ics'=>'']);
+ $cache='agenda-'.digest($s['agenda']);
+ $old=is_file(DIR.$cache)?filemtime(DIR.$cache):0;
+ if($old>$now-300)out(['ics'=>file_get_contents(DIR.$cache)]);
+ flock($lock,LOCK_UN);$ics=google($s['agenda']);
+ flock($lock,LOCK_EX);
+ if(getj('state.json')['agenda']!==$s['agenda'])out(['ics'=>'']);
+ if(!$ics)fail('Google Agenda is nu niet bereikbaar.',502);
+ putfile($cache,$ics);out(['ics'=>$ics]);
+}
+if($action==='view'||$action==='state'){
+ if($action==='state'&&!$admin)fail('Log in om verder te gaan.',401);
+ $s['agenda']=(bool)$s['agenda'];$s['paired']=isset($a['device']);$s['device']=$device;
+ $s['agentSeen']=is_file(DIR.'agent-seen')?filemtime(DIR.'agent-seen'):0;
+ if($action==='state')$s['user']=$a['user'];
+ out($s);
+}
+if(!$admin)fail('Alleen voor beheer.',403);
+switch($action){
+ case 'logout':unset($a['sessions'][$session]);savej('account.json',$a);cookieK('beheer','',1);out();
+ case 'password':
+  if(!password_verify($b['old']??'',$a['hash']))fail('Huidig wachtwoord onjuist.');
+  $user=label($b['user'],64);
+  if(strlen($b['pass'])<14||strlen($b['pass'])>72)fail('Gebruik 14 tot 72 tekens.');
+  $a['user']=$user;$a['hash']=password_hash($b['pass'],PASSWORD_DEFAULT);$a['sessions']=[];login();
+ case 'code':
+  $code=(string)random_int(10000000,99999999);$a['pair']=digest($code);$a['until']=$now+300;savej('account.json',$a);out(['code'=>$code]);
+ case 'unpair':unset($a['device'],$a['pair'],$a['until']);savej('account.json',$a);out();
+ case 'night':
+  $start=hm($b['start']);$end=hm($b['end']);
+  if($start===$end)fail('Kies twee verschillende tijden.');
+  $s['night']=['on'=>!empty($b['on']),'start'=>$start,'end'=>$end];break;
+ case 'message':if(strlen($b['message'])>800)fail('Bericht te lang.');$s['message']=trim($b['message']);break;
+ case 'agenda':
+  $url=trim($b['url']);
+  if($url){
+   flock($lock,LOCK_UN);$ics=google($url);if(!$ics)fail('Google gaf geen geldige agenda terug. Controleer het adres.');
+   flock($lock,LOCK_EX);$s=getj('state.json',$s);
+   if((getj('account.json')['sessions'][$session]??0)<time())fail('Log opnieuw in.',401);
+  }
+  if($s['agenda'])@unlink(DIR.'agenda-'.digest($s['agenda']));
+  if($url)putfile('agenda-'.digest($url),$ics);
+  $s['agenda']=$url;break;
+ case 'album':
+  $id=shortid();$s['albums'][$id]=label($b['name']);break;
+ case 'upload':
+  $album=$b['album'];if(!isset($s['albums'][$album]))fail('Kies een album.');
+  $f=$_FILES['file']??null;if(!$f||$f['error']||$f['size']>1800000)fail('Foto te groot of niet ontvangen.');
+  if(count($s['photos'])>=500)fail('Maximaal 500 foto’s.');
+  $info=@getimagesize($f['tmp_name']);
+  if(!$info||$info[2]!==IMAGETYPE_JPEG||max($info[0],$info[1])>2200)fail('Ongeldige foto.');
+  $id=shortid();if(!move_uploaded_file($f['tmp_name'],DIR.$id.'.jpg'))fail('Upload mislukt.');
+  $s['photos'][$id]=['album'=>$album,'name'=>label($b['name'],250)];break;
+ case 'rule':
+  $id=$b['id']?:shortid();$album=$b['album'];$photo=$b['photo']??'';
+  if(!validid($id)||!isset($s['albums'][$album])||($photo&&($s['photos'][$photo]['album']??'')!==$album))fail('Kies een album en foto.');
+  $days=array_values(array_intersect(['1','2','3','4','5','6','7'],$b['days']??[]));if(!$days)fail('Kies minstens één dag.');
+  $from=datefield($b['from']);$to=datefield($b['to']);if($from&&$to&&$to<$from)fail('Controleer de datums.');
+  $start=hm($b['start']);$end=hm($b['end']);
+  $s['rules'][$id]=compact('album','photo','days','from','to','start','end');break;
+ case 'seconds':$s['seconds']=max(5,min(3600,(int)$b['seconds']));break;
+ case 'delete':
+  $id=$b['id'];if(!validid($id))fail('Ongeldige keuze.');
+  unset($s['rules'][$id],$s['albums'][$id]);
+  foreach($s['photos'] as $pid=>$p)if($pid===$id||$p['album']===$id){@unlink(DIR.$pid.'.jpg');unset($s['photos'][$pid]);}
+  foreach($s['rules'] as $rid=>$r)if($r['album']===$id||$r['photo']===$id)unset($s['rules'][$rid]);break;
+ case 'signals':case 'signal':
+  $v=getj('live.json');
+  if(($v['expires']??0)<$now){$v=[];@unlink(DIR.'live.json');}
+  if($action==='signals'){unset($v['host'],$v['guest']);out($v);}
+  $op=$b['op'];$id=$b['id']??'';
+  if($op==='open'){$v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+28800];}
+  elseif(!$v||$id!==$v['id'])fail('Sessie afgelopen.',409);
+  elseif(in_array($op,['close','pulse','offer'],true)&&$v['host']!==$session)fail('Alleen de zender kan dit wijzigen.',403);
+  elseif($op==='answer'&&($v['guest']??null)!==$session)fail('Geen kijker.',403);
+  elseif($op==='close'){$v=[];}
+  elseif($op==='pulse'){$v['expires']=min($v['limit'],$now+40);}
+  elseif($op==='watch'){$v['guest']=$session;$v['viewer']=shortid();unset($v['offer'],$v['answer']);}
+  elseif(in_array($op,['offer','answer'],true)&&isset($v['viewer'])&&$b['viewer']===$v['viewer']){
+   if(strlen($b['sdp'])>100000)fail('Te veel gegevens.');
+   $v[$op]=$b['sdp'];
+  }else fail('Verbinding vervangen.',409);
+  savej('live.json',$v);unset($v['host'],$v['guest']);out($v);
+ default:fail('Onbekende actie.',404);
+}
+savej('state.json',$s);out(['ok'=>true,'id'=>$id??null]);
