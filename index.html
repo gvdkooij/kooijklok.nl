@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <title>Kooijklok</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: #101114;
+      color: #faf8f3;
+    }
+    time {
+      font: 700 min(29vw, 62vh) / 1 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    noscript { font: 1.25rem system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <main>
+    <time id="clock"></time>
+    <noscript>Zet JavaScript aan om de klok te zien.</noscript>
+  </main>
+  <script>
+    const clock = document.querySelector('#clock');
+    const format = new Intl.DateTimeFormat('nl-NL', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    });
+
+    function updateClock() {
+      const currentTime = format.format(new Date());
+      if (clock.dateTime !== currentTime) {
+        clock.dateTime = currentTime;
+        clock.textContent = currentTime;
+      }
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+    document.addEventListener('visibilitychange', updateClock);
+  </script>
+</body>
+</html>
