@@ -83,6 +83,8 @@ if($action==='pair'){
  unset($a['until'],$a['pair']);$key=token();$a['device']=digest($key);savej('account.json',$a);
  cookieK('klok',$key,$now+31536000);out(['ok'=>true]);
 }
+// The clock feed belongs only to the paired display. Admin sessions manage albums separately.
+if($action==='view'&&!$device)fail('Alleen beschikbaar op de gekoppelde tablet.',401);
 if(!$admin&&!$device)fail('Log in om verder te gaan.',401);
 if($action==='photo'){
  $id=$_GET['id']??'';
