@@ -20,6 +20,16 @@ main{grid-template-columns:100%;grid-template-rows:54% 46%;padding:2vh 3vw}
 section{gap:2vh}
 #day{font-size:12vw}#period{font-size:9vw}#date{font-size:8vw}
 }
+body.dark{background:black}body.dark>*{visibility:hidden}
+section{position:relative}section div{max-width:100%}
+main{position:relative}
+#picture{position:absolute;right:1%;width:55%;height:100%;object-fit:contain;background:#050618}
+#picture:not([hidden]){animation:show 16s infinite}
+@keyframes show{0%,55%{opacity:1}60%,95%{opacity:0}100%{opacity:1}}
+@media(max-aspect-ratio:1/1){#picture{width:98%;height:46%;bottom:0}}
+dialog{font:22px system-ui;border:0;border-radius:20px;padding:24px}
+dialog input,dialog button{font:inherit;padding:12px;max-width:75vw}
+dialog::backdrop{background:#000a}
 </style>
 <header hidden aria-live="polite"></header>
 <main>
@@ -30,7 +40,11 @@ section{gap:2vh}
 <circle r="3.3"/>
 </svg>
 <section><div id="day"></div><div id="period"></div><div id="date"></div></section>
+<img id="picture" alt="" hidden>
 </main>
+<dialog><form id="link"><h2>Klok koppelen</h2><p>Vul de code uit Kooijklok Beheer in.</p>
+<input id="pair" inputmode="numeric" placeholder="8 cijfers" pattern="[0-9]{8}" required autocomplete="off">
+<p id="error"></p><button type="button" id="cancel">Annuleren</button> <button>Koppelen</button></form></dialog>
 <script>
 const $=s=>document.querySelector(s)
 for(let i=1;i<=12;i++){
@@ -61,25 +75,8 @@ function tick(){
   clearTimeout(tick.timer)
   tick.timer=setTimeout(tick,60000-Date.now()%60000+20)
 }
-async function message(){
-  if(location.protocol==='file:')return
-  const controller=new AbortController()
-  const timer=setTimeout(()=>controller.abort(),10000)
-  let value=''
-  try{
-    const response=await fetch('./bericht.json',{cache:'no-store',signal:controller.signal})
-    if(response.ok){
-      const data=await response.json()
-      if(typeof data.bericht==='string')value=data.bericht.trim()
-    }
-  }catch{}finally{clearTimeout(timer)}
-  $('header').textContent=value
-  $('header').hidden=!value
-}
 tick()
-message()
-setInterval(message,60000)
-addEventListener('resize',fit)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();message()}})
+document.addEventListener('visibilitychange',tick)
 </script>
+<script type="module" src="/clock.js"></script>
 </html>
