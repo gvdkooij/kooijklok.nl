@@ -1,6 +1,6 @@
 # Kooijklok op een Android-tablet
 
-Gebruik dit draaiboek voor een volgende tablet. De website en de koppeling met GitHub zijn gedeeld. Voor een extra tablet hoef je niets aan aaPanel, GitHub of DNS te wijzigen.
+Gebruik dit draaiboek voor een volgende tablet. De website en de koppeling met GitHub zijn gedeeld. Voor een vervangende tablet hoef je niets aan aaPanel, GitHub of DNS te wijzigen. Het huidige beheer ondersteunt één gekoppelde privéklok. Vraag vóór vervanging of de bestaande tablet mag worden afgemeld.
 
 ## 1. Tablet koppelen
 
@@ -56,6 +56,29 @@ adb shell dumpsys power | grep -E 'mStayOn=|SCREEN_BRIGHT_WAKE_LOCK'
 
 Controleer op het scherm of Fully vanzelf verschijnt met links de analoge klok en rechts de juiste weekdag, het dagdeel en de datum. Bij vertraging de laatste twee controles herhalen. Controleer dat de minutenwijzer verspringt en het scherm aan blijft. Bij een beveiligd Android-vergrendelscherm kan eerst ontgrendelen nodig zijn.
 
+### Beheer en koppeling vóór het vastzetten
+
+Open **https://kooijklok.nl/beheer/** op de beheertelefoon of laptop. Meld aan, kies **Tablet → Koppelcode maken**. Tik in Fully op de nieuwe klok vijf keer binnen vier seconden op de weekdag. Vul de acht cijfers binnen vijf minuten in. De code is eenmalig. Controleer de status in Beheer. Herhaal na wissen van de cookies of na afloop van het tabletcookie (één jaar). Gebruik nooit het beheerwachtwoord als start-URL.
+
+In **Scherm** kun je de dagelijkse nachtstand en de tekst van de blauwe balk instellen. **Agenda** accepteert een geheim Google iCal-adres voor alleen-lezen. Gebruik een aparte agenda, want ook de gekoppelde tablet heeft toegang tot de inhoud. Gebruik **Albums** voor meerdere foto's tegelijk en **Planning** om een album of foto te tonen. In **Account** kun je het wachtwoord wijzigen. De openbare basisklok toont zonder koppeling geen beheerinhoud.
+
+### Fysieke nachtstand op de A10
+
+Zonder helper toont de pagina tijdens de nacht alleen zwart. Met de helper verstuurt Android bij een roosterwisseling SLEEP of WAKEUP. De helper vraagt het rooster elke 25 seconden via HTTPS op, gebruikt Europe/Amsterdam en bewaart de laatste tijden in het geheugen. Controleer voor een hele nacht of de tablet vanzelf ontwaakt. Android kan achtergrondprocessen onderbreken. De helper is getest met een korte slaapcyclus. Na een herstart moet hij opnieuw worden gestart.
+
+De bron staat in `tablet/nacht.go`. Het IP-adres in DialContext moet bij verhuizing van de server worden aangepast. De certificaatcontrole blijft op de domeinnaam staan. Het aparte bestand `nacht.key` geeft alleen toegang tot het rooster. Bewaar dit op de beheercomputer buiten de repository. Gebruik bij vervanging de bestaande lokale sleutel vanaf de Mac. Neem nooit wachtwoorden, koppelsleutels of privébestanden op in Git.
+
+```sh
+# Alleen voor Android arm64. Gebruik een tijdelijke map buiten Git.
+binmap=$(mktemp -d)
+GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$binmap/kloknacht" tablet/nacht.go
+adb push "$binmap/kloknacht" /data/local/tmp/kloknacht
+adb push "$PAD_NAAR_NACHTSLEUTEL" /data/local/tmp/nacht.key
+adb shell 'cd /data/local/tmp && chmod 600 nacht.key && chmod 700 kloknacht && ./kloknacht test'
+```
+
+Controleer of de tijden kloppen en de test met `<nil>` eindigt. Start de helper met stap 4. De lokale Mac-snelkoppeling voor het eerste apparaat start de reeds geïnstalleerde helper ook.
+
 ## 3. Aanrakingen blokkeren zonder PLUS
 
 Androids app-vastzetten houdt Fully op de voorgrond. De aparte helper hieronder blokkeert ook fysieke tikken en vegen, inclusief het linkermenu. Dit is bescherming tegen onbedoeld bedienen, geen beveiligde kiosk. De fysieke knoppen en ADB blijven werken. Er is geen beheerderspincode of volumeknopcombinatie actief.
@@ -90,6 +113,9 @@ task=$(dumpsys activity activities | grep topResumedActivity | grep -F "de.ozero
 if [ -z "$task" ]; then echo "Open eerst de klok in Fully."; exit 1; fi
 if ! dumpsys activity activities | grep -q mLockTaskModeState=PINNED; then am task lock "$task"; sleep 1; fi
 dumpsys activity activities | grep -q mLockTaskModeState=PINNED || exit 1
+if ! pidof kloknacht >/dev/null && [ -x /data/local/tmp/kloknacht ]; then
+ nohup /data/local/tmp/kloknacht </dev/null >/dev/null 2>&1 &
+fi
 if ! pidof kloktouch >/dev/null; then
  nohup /data/local/tmp/kloktouch clock </dev/null >/dev/null 2>&1 &
  sleep 1
@@ -126,9 +152,15 @@ De openbare repository **gvdkooij/kooijklok.nl** is de bron. Wijzig `index.html`
 
 Publiceer geen privéberichten, wachtwoorden, sleutels, serienummers of webhook-URL's. Ook de Git-geschiedenis is openbaar. Een push naar main werkt de server bij. Een reeds geopende pagina haalt een nieuw bericht zelf op, maar voor gewijzigde HTML moet je Fully herladen via **Goto Start URL** of de tablet herstarten en opnieuw vastzetten.
 
+### Privégegevens beschermen
+
+In de Nginx-serverconfiguratie voor dit domein moet **vóór ingebruikname of herstel** de regel `location ^~ /klok-prive/ { return 403; }` staan. Test dat een anonieme aanvraag naar zowel /klok-prive/account.json als /klok-prive/proef.jpg HTTP 403 oplevert. De API geeft zonder sessie 401 voor state, view, calendar, photo en signals. Activeer PHP 8.4 en controleer HTTPS. Zet nooit een kopie van klok-prive in Git of in een openbare back-up. Maak afzonderlijke beveiligde back-ups van deze map, ook vóór wijzigingen aan de serverkoppeling. Gebruik geen opruimcommando dat genegeerde bestanden verwijdert. Bij herstel zet je de bestaande privémap terug. De eenmalige inrichting is al uitgevoerd.
+
+Voor een zichtbare liveverbinding via WebRTC opent de aanwezige bevoegde verzorger op de zender Chrome met **Beheer → Babyfoon**. Eerst toestemming en eventuele zorgafspraken regelen. Start lokaal en houd de pagina open. Verbind als kijker via een aparte beheersessie. Geen automatische start, geen opnames. Geen garantie op bereik buiten het eigen netwerk. Na gebruik stoppen, uitloggen, Fully openen en stap 4 herhalen.
+
 ### Alleen bij herstel van de serverkoppeling
 
-1. Open in aaPanel **Website → kooijklok.nl → Git Manager**. Controleer eerst de bestaande koppeling en maak een back-up van afwijkende serverbestanden. De site is statisch, met HTTPS en webmap `/www/wwwroot/kooijklok.nl`.
+1. Open in aaPanel **Website → kooijklok.nl → Git Manager**. Controleer eerst de bestaande koppeling en maak een back-up van afwijkende serverbestanden. De site gebruikt PHP 8.4 met cURL, HTTPS en webmap `/www/wwwroot/kooijklok.nl`.
 2. Bij een nieuwe koppeling kies je **Repository URL**, **Public**, `https://github.com/gvdkooij/kooijklok.nl.git`, branch **main**, **Test connection**, **Save & deploy**. Dit publiceert direct. Een GitHub-accounttoken is hiervoor niet nodig.
 3. Onder **Script** staat **Kooijklok_main**. De bestaande server gebruikt de webgebruiker www. Controleer bij verhuizing het eigendom van de werkmap en .git. Het script accepteert main of de losse commit die aaPanel kan uitchecken. Alleen een fast-forward is toegestaan.
 
