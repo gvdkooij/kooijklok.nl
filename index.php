@@ -46,6 +46,13 @@ main{position:relative}
 #picture:not([hidden]){animation:show 16s infinite}
 @keyframes show{0%,55%{opacity:1}60%,95%{opacity:0}100%{opacity:1}}
 
+#arrival:not([hidden]){position:fixed;inset:auto 0 0;z-index:5;display:flex;align-items:center;justify-content:center;gap:3vw;padding:1.6vh 2vw;background:#073f62;color:white;font-size:min(5.5vw,9vh);font-variant-numeric:tabular-nums}
+#arrivalValue{font-weight:750}
+#arrival.near:not([hidden]){inset:0;flex-direction:column;background:#960f1d;animation:taxiPulse 3s ease-in-out infinite;font-size:min(8vw,13vh)}
+.near #arrivalValue{font-size:min(36vw,47vh);line-height:1;letter-spacing:-.04em}
+#soundHint{font-size:min(4vw,6vh)}
+@keyframes taxiPulse{0%,100%{background:#84111e}50%{background:#df1520}}
+@media(prefers-reduced-motion:reduce){#arrival.near:not([hidden]){animation:none}}
 </style>
 <header hidden aria-live="polite"></header>
 <main>
@@ -58,6 +65,9 @@ main{position:relative}
 <section><div id="day"></div><div id="period"></div><div id="date"></div></section>
 <img id="picture" alt="" hidden>
 </main>
+<aside id="arrival" hidden><span id="arrivalTitle"></span><strong id="arrivalValue"></strong><small id="soundHint" hidden>Geluid niet beschikbaar</small></aside>
+<audio id="arrivalSound" preload="none"></audio>
+<script type="module" src="/arrival.js?v=1"></script>
 
 <script>
 const $=s=>document.querySelector(s)

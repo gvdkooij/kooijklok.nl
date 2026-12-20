@@ -6,7 +6,7 @@ function otValid($lat,$lon){
 }
 function otMetres($lat,$lon,$target){
  $a=sin(deg2rad($target['lat']-$lat)/2)**2+cos(deg2rad($lat))*cos(deg2rad($target['lat']))*sin(deg2rad($target['lon']-$lon)/2)**2;
- return (int)round(12742000*asin(sqrt(max(0,min(1,$a)))));
+ return 12742000*asin(sqrt(max(0,min(1,$a))));
 }
 function otRecord($kind,$http,$point=null){
  global $now;
@@ -23,6 +23,11 @@ function otRecord($kind,$http,$point=null){
   else{
    $to=getj('ot-target.json');
    $distance=$to?otMetres((float)$point['lat'],(float)$point['lon'],$to):null;
+   // Rearm after leaving the immediate area, avoiding repeated chimes from GPS jitter.
+   if($distance!==null&&$ts&&$ts>$now-120&&$ts<=$now+30){
+    if($distance>=120)unset($d['arrivalId']);
+    if($distance<100)$d['arrivalId']??=bin2hex(random_bytes(8));
+   }
    $acc=$point['acc']??null;
    $d['fix']=['ts'=>$ts,'received'=>$now,'accuracy'=>is_numeric($acc)&&$acc>=0&&$acc<1000000?(int)$acc:null,'distance'=>$distance];
    if(($point['t']??'')==='u')$d['rows'][0]['kind']='manual';

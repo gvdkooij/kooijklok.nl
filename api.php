@@ -35,7 +35,7 @@ require __DIR__.'/ownlib.php';
 $receiver=defined('OWNTRACKS_RECEIVER');
 $action=$receiver?'receive':($_GET['do']??'');
 $post=$_SERVER['REQUEST_METHOD']==='POST';
-if(!$post&&!in_array($action,['photo','state','calendar','view','signals']))fail('POST vereist.',405);
+if(!$post&&!in_array($action,['photo','state','calendar','view','signals','arrival','arrival-sound']))fail('POST vereist.',405);
 if($post&&!$receiver&&($_SERVER['HTTP_X_KLOK']??'')!=='1')fail('Ongeldig verzoek.',403);
 if(isset($_SERVER['HTTP_ORIGIN'])&&$_SERVER['HTTP_ORIGIN']!=='https://kooijklok.nl')fail('Verkeerde herkomst.',403);
 if(($_SERVER['CONTENT_LENGTH']??0)>6000000)fail('Bestand te groot.',413);
@@ -109,6 +109,15 @@ if($action==='agent'){
 // The clock feed belongs only to the paired display. Admin sessions manage albums separately.
 if($action==='view'&&!$device)fail('Alleen beschikbaar op de gekoppelde tablet.',401);
 if(!$admin&&!$device)fail('Log in om verder te gaan.',401);
+if($action==='arrival'||$action==='arrival-sound'){
+ if(!$device)fail('Alleen voor de gekoppelde klok.',403);
+ require __DIR__.'/arrival.php';
+ $alert=arrivalState($now,$a,getj('ot-log.json'));
+ flock($lock,LOCK_UN);
+ if($action==='arrival')out($alert);
+ if($alert['mode']!=='arrival')fail('Geen actuele aankomst.',404);
+ sendArrivalSound();
+}
 if($action==='photo'){
  $id=$_GET['id']??'';
  if(!validid($id)||!isset($s['photos'][$id]))fail('Foto ontbreekt.',404);
@@ -146,7 +155,7 @@ switch($action){
    if(!otValid($lat,$lon))fail('Controleer beide coördinaten.');
    $target=['label'=>label($b['label']??'Gps-punt',240),'lat'=>(float)$lat,'lon'=>(float)$lon];
   }
-  $d=getj('ot-log.json');unset($d['fix']);savej('ot-log.json',$d);
+  $d=getj('ot-log.json');unset($d['fix'],$d['arrivalId']);savej('ot-log.json',$d);
   savej('ot-target.json',$target);out(['ok'=>true]);
  case 'own-clear':
   savej('ot-log.json',[]);out(['ok'=>true]);
