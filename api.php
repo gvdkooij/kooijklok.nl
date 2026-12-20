@@ -31,19 +31,42 @@ function google($url){
  if(!curl_exec($c)||curl_getinfo($c,CURLINFO_RESPONSE_CODE)!==200||!str_contains(substr($buf,0,100),'BEGIN:VCALENDAR'))return false;
  return $buf;
 }
-$action=$_GET['do']??'';
+$receiver=defined('OWNTRACKS_RECEIVER');
+$action=$receiver?'receive':($_GET['do']??'');
 $post=$_SERVER['REQUEST_METHOD']==='POST';
 if(!$post&&!in_array($action,['photo','state','calendar','view','signals']))fail('POST vereist.',405);
-if($post&&($_SERVER['HTTP_X_KLOK']??'')!=='1')fail('Ongeldig verzoek.',403);
+if($post&&!$receiver&&($_SERVER['HTTP_X_KLOK']??'')!=='1')fail('Ongeldig verzoek.',403);
 if(isset($_SERVER['HTTP_ORIGIN'])&&$_SERVER['HTTP_ORIGIN']!=='https://kooijklok.nl')fail('Verkeerde herkomst.',403);
 if(($_SERVER['CONTENT_LENGTH']??0)>6000000)fail('Bestand te groot.',413);
-$b=$_POST?:json_decode(file_get_contents('php://input'),true);
+$b=$receiver?[]:($_POST?:json_decode(file_get_contents('php://input'),true));
 if(!is_array($b))$b=[];
 if(!is_dir(DIR)&&!@mkdir(DIR,0700)&&!is_dir(DIR))fail('Privémap ontbreekt.',503);
 $lock=fopen(DIR.'lock','c');
 if(!$lock||!flock($lock,LOCK_EX))fail('Opslag niet beschikbaar.',503);
 $a=getj('account.json');
 $now=time();
+if($receiver){
+ if(empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off')fail('HTTPS vereist.',403);
+ $link=$a['owntracks']??null;
+ $user=$_SERVER['PHP_AUTH_USER']??'';$pass=$_SERVER['PHP_AUTH_PW']??'';
+ if(!$user && preg_match('/^Basic (.+)$/i',$_SERVER['HTTP_AUTHORIZATION']??'',$match)){
+  [$user,$pass]=array_pad(explode(':',(string)base64_decode($match[1],true),2),2,'');
+ }
+ if(!$link||!hash_equals($link['hash'],digest($pass))||$user!=='kooijklok'||(!$link['connected']&&$link['until']<=$now)){
+  header('WWW-Authenticate: Basic realm="OwnTracks"');
+  fail('Ongeldige koppeling.',401);
+ }
+ // Discard the body immediately. Only the first successful handshake changes state.
+ $packet=json_decode(file_get_contents('php://input'),true,32);
+ if(!is_string($packet['_type']??null)||!trim($packet['_type']))fail('Geen OwnTracks-bericht.');
+ unset($packet);
+ if(!$link['connected']){
+  $a['owntracks']['connected']=true;
+  unset($a['owntracks']['until']);
+  savej('account.json',$a);
+ }
+ out([]);
+}
 if(!$a){
  if($action!=='init'||!hash_equals('9cf9e45d8ee3684597fea3238028dbc272803a265cf3409dfa250522bfc825a1',digest($b['key']??'')))fail('Nog niet ingericht.',503);
  $a=['user'=>'beheer','hash'=>password_hash($b['pass'],PASSWORD_DEFAULT),'agent'=>digest($b['agent']),'sessions'=>[]];
@@ -106,6 +129,20 @@ if($action==='view'||$action==='state'){
 }
 if(!$admin)fail('Alleen voor beheer.',403);
 switch($action){
+ case 'own-status':
+  $link=$a['owntracks']??null;
+  if($link&&!$link['connected']&&$link['until']<=$now){
+   unset($a['owntracks']);savej('account.json',$a);$link=null;
+  }
+  out(['status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
+ case 'own-start':
+  if(isset($a['owntracks'])&&($a['owntracks']['connected']||$a['owntracks']['until']>$now))fail('Verbreek eerst de bestaande koppeling.',409);
+  $secret=rtrim(strtr(base64_encode(random_bytes(18)),'+/','-_'),'=');
+  $a['owntracks']=['hash'=>digest($secret),'connected'=>false,'until'=>$now+900];
+  savej('account.json',$a);
+  out(['status'=>'pending','until'=>$now+900,'secret'=>$secret]);
+ case 'own-stop':
+  unset($a['owntracks']);savej('account.json',$a);out(['status'=>'off']);
  case 'logout':unset($a['sessions'][$session]);savej('account.json',$a);cookieK('beheer','',1);out();
  case 'password':
   if(!password_verify($b['old']??'',$a['hash']))fail('Huidig wachtwoord onjuist.');

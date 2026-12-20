@@ -70,3 +70,11 @@ video{width:100%;background:#102320;max-height:62vh;border-radius:14px}
 [hidden]{display:none!important}
 @media(max-width:850px){.grid,.split{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}.wrap{width:92%}nav{display:grid;grid-template-columns:repeat(4,1fr)}nav button{flex-direction:column;padding:8px 2px;font-size:13px;gap:5px}.bar{height:64px}main{padding-top:14px}.hero{gap:18px}.hero .dial{width:185px;right:-30px}}
 @media(max-width:530px){.tiles{grid-template-columns:1fr}.grid,.stack,.tiles,.split{gap:14px}.tile{gap:9px}.fields{gap:9px}input,select{padding:10px 7px}.panel,.hero{border-radius:17px}nav{padding-bottom:18px}.brand{font-size:21px}.days label{font-size:13px}}
+nav button{padding-inline:10px}
+@media(max-width:1120px){nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){nav button{padding-inline:0}}
+#own ol{padding-left:22px;margin:0}
+#own li+li{margin-top:12px}
+#own .entry{display:flex;gap:8px;align-items:stretch;margin-top:6px}
+#own .entry input{margin:0;flex:1}
+#own .entry button{padding:8px 11px;font-size:14px}

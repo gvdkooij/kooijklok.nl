@@ -26,6 +26,10 @@ function login(){
 }
 const headings=['Beheer je klok','Scherm en bericht','Google Agenda','Fotoalbums','Fotoplanning','Babyfoon','Tablet koppelen','Je account']
 const descriptions=['Alle instellingen voor je klok op één plek.','Kies de dagelijkse rusttijden en het bericht boven de klok.','Toon afspraken van vandaag boven de klok.','Kies meerdere foto’s tegelijk vanaf je telefoon of laptop.','Laat een album of één foto op vaste momenten zien.','Live beeld en geluid tussen twee apparaten. Er worden geen opnames gemaakt.','Geef één tablet toegang tot je foto’s, berichten en afspraken.','Wijzig je inloggegevens voor dit beheerpaneel.']
+names.push('OwnTracks')
+headings.push('OwnTracks koppelen')
+descriptions.push('Verbind één Android-telefoon met Kooijklok.')
+paths.push('M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10')
 const weekdays=['Ma','Di','Wo','Do','Vr','Za','Zo']
 function render(i=page){
  stop();stop=()=>{};page=i
@@ -53,6 +57,7 @@ function render(i=page){
  body.innerHTML=`<div class="stack"><form id="album" class="panel stack"><h2>Nieuw album</h2>${field('name','Albumnaam','text','','required maxlength="45" placeholder="Bijvoorbeeld Familie"')}<div><button>+ Album maken</button></div></form>${album?`<div class="panel stack"><label>Album kiezen<select id="choose">${albumOpts(album)}</select></label><div class="row wide"><h2>${esc(s.albums[album])} · ${pics.length}</h2>${del(album,'Album verwijderen')}</div><form id="upload" class="stack"><label>Foto’s selecteren<input type="file" id="files" accept="image/*" multiple required></label><small>De foto’s worden op je apparaat verkleind. Lukt een HEIC-foto niet? Kies dan een JPEG-versie.</small><div id="progress" role="status"></div><div class="row"><button>Foto’s uploaden</button>${btn('Inplannen →',4)}</div></form><div class="gallery">${pics.map(([id,p])=>`<div><img src="/api.php?do=photo&id=${id}" loading="lazy" alt="${esc(p.name)}"><small>${esc(p.name)}</small>${del(id)}</div>`).join('')}</div></div>`:'<p>Maak eerst een album. Daarna kun je meerdere foto’s tegelijk kiezen.</p>'}</div>`
  if(album)$('#choose').onchange=e=>{album=e.target.value;render()}
  }
+ if(i===8)stop=ownTracks(body)
  if(i===4)planning(body)
  if(i===5)stop=monitor(body,api,toast)
  if(i===6)body.innerHTML=`<div class="grid"><div class="panel stack"><h2>Klok verbinden</h2><div>${pill(s.paired,'Eén tablet gekoppeld','Geen tablet gekoppeld')}</div><p>Open https://kooijklok.nl/beheer/ in Fully op de tablet die de klok moet tonen. Log daar in en koppel die browser. Daarna word je daar automatisch uitgelogd uit Beheer.</p><p>Alleen de gekoppelde browser ziet de klok. Een nieuwe koppeling vervangt de vorige.</p>${s.device?'<a class="button" href="/">Klok bekijken</a>':'<button id="generate">Deze browser als klok koppelen</button>'}${s.paired?'<button class="danger" id="unpair">Tablet loskoppelen</button>':''}</div><div class="panel stack"><h2>Android-scherm</h2><div>${pill(agent,'Schakelaar online','Schakelaar offline')}</div><p>De schermschakelaar regelt de fysieke slaapstand op de A10. De browserkoppeling geeft alleen toegang tot de inhoud.</p><p>Na een herstart start je de aanraakblokkering en schermschakelaar opnieuw met ‘Klok vastzetten’ op de Mac.</p></div></div>`
@@ -145,4 +150,56 @@ document.onclick=e=>{
  }
 }
 refresh().catch(e=>{if(!$('#login')){login();toast(e.message,true)}})
+
+
+function ownTracks(body){
+ let ended=false,timeout,version=0
+ const entry=(id,title,val)=>`<div><label for="${id}">${title}</label><div class="entry"><input readonly id="${id}" autocomplete="off" spellcheck="false" value="${esc(val)}"><button class="soft" type="button" data-copy="${id}">Kopieer</button></div></div>`
+ function draw(data){
+  if(ended)return
+  const on=data.status==='connected',pending=data.status==='pending'
+  const until=pending?new Date(data.until*1000).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):''
+  body.innerHTML=`<div id="own" class="grid"><div class="panel stack">
+  <div class="row wide"><h2>Verbinding</h2>${pill(on,'Gekoppeld',pending?'Wacht op de app':'Niet gekoppeld')}</div>
+  ${on?'<p>Het eerste bericht van OwnTracks is ontvangen. Je hoeft verder niets te doen.</p>':pending?`<p>Maak vóór <b>${until}</b> verbinding. De status verandert automatisch na het eerste geldige bericht.</p>
+  ${entry('ownurl','URL','https://kooijklok.nl/owntracks.php')}
+  ${entry('ownuser','Gebruikersnaam','kooijklok')}
+  ${data.secret?entry('ownpass','Appwachtwoord',data.secret)+'<small>Dit wachtwoord is alleen nu zichtbaar. Deel het uitsluitend met het bedoelde toestel.</small>':'<p class="notice">Het appwachtwoord wordt maar één keer getoond. Annuleer en begin opnieuw als je het kwijt bent.</p>'}
+  <small id="otcheck" role="status">Wachten op verbinding…</small>`:'<p>Maak aparte inloggegevens voor de OwnTracks-app. Je hebt daarna 15 minuten om de eerste verbinding te maken.</p>'}
+  ${on||pending?`<button type="button" id="ownstop" class="danger">${on?'OwnTracks loskoppelen':'Koppeling annuleren'}</button>`:'<button type="button" id="ownstart">Koppeling starten</button>'}
+  </div><div class="panel stack"><h2>Op de Android-telefoon</h2>
+  <ol><li>Open OwnTracks en ga naar de verbindingsinstellingen. Kies de modus <b>HTTP</b>.</li><li>Vul de HTTPS-URL in. Schakel authenticatie in en vul bij Identificatie de gebruikersnaam en het appwachtwoord in. Kies als apparaatnaam bijvoorbeeld <b>telefoon</b>.</li><li>Sla op en laat OwnTracks één bericht versturen. Controleer hier of er ‘Gekoppeld’ staat.</li></ol>
+  <p class="line">OwnTracks kan bij het verbinden al een locatie meesturen. Kooijklok bewaart alleen de koppelstatus en een controlewaarde voor het appwachtwoord. Locaties worden niet opgeslagen of weergegeven.</p>
+  <small>Gebruik dit alleen met passende toestemming. Loskoppelen blokkeert de toegang tot Kooijklok. Zet ook de verbinding in de app uit om verzending te stoppen.</small></div></div>`
+  for(const button of body.querySelectorAll('[data-copy]'))button.onclick=async()=>{
+   const input=document.getElementById(button.dataset.copy)
+   try{await navigator.clipboard.writeText(input.value);toast('Gekopieerd')}
+   catch{input.select();toast('Kopieer de geselecteerde tekst handmatig.')}
+  }
+  if(!pending&&!on)$('#ownstart').onclick=()=>run(async()=>{
+   const res=await api('own-start',{});if(!ended)draw(res)
+  })
+  else $('#ownstop').onclick=()=>run(async()=>{
+   if(!confirm('Appwachtwoord intrekken? De telefoon kan daarna geen berichten meer afleveren.'))return
+   const res=await api('own-stop',{});version++;clearTimeout(timeout);draw(res)
+  })
+  if(pending){
+   const current=++version
+   async function poll(){
+    if(ended||version!==current)return
+    try{
+     const res=await api('own-status',{})
+     if(ended||version!==current)return
+     if(res.status!=='pending'||res.until!==data.until){draw(res);if(res.status==='off')toast('De koppelcode is verlopen of ingetrokken.');return}
+     $('#otcheck').textContent='Wachten op verbinding…'
+    }catch{if(ended||version!==current)return;$('#otcheck').textContent='Verbinding controleren mislukt. Nieuwe poging volgt.'}
+    timeout=setTimeout(poll,5000)
+   }
+   timeout=setTimeout(poll,5000)
+  }
+ }
+ body.innerHTML='<p>Koppeling controleren…</p>'
+ api('own-status',{}).then(draw).catch(e=>{if(!ended)body.textContent=e.message})
+ return ()=>{ended=true;version++;clearTimeout(timeout);body.replaceChildren()}
+}
 
