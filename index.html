@@ -1,52 +1,85 @@
 <!doctype html>
 <html lang="nl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101114">
-  <title>Kooijklok</title>
-  <style>
-    :root { color-scheme: dark; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100dvh;
-      display: grid;
-      place-items: center;
-      background: #101114;
-      color: #faf8f3;
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kooijklok</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;background:#050618;color:#f6fbff;font:600 6vw/1.16 "Trebuchet MS",system-ui,sans-serif;display:flex;flex-direction:column;text-align:center}
+header{background:linear-gradient(#247bff,#1645de);padding:2vh 3vw;font-size:min(4.6vw,9vh);font-weight:500;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+main{flex:1;min-height:0;display:grid;grid-template-columns:42% 58%;grid-template-rows:100%;align-items:center;padding:0 2vw}
+svg{width:100%;height:100%;fill:currentColor;font-size:17px}
+path{stroke:currentColor;stroke-linecap:round}
+section{display:grid;justify-items:center;gap:4vh}
+#day{font-size:min(8vw,16vh)}
+#period{font-size:min(6.6vw,13vh)}
+#date{font-size:min(5.8vw,12vh)}
+section div{white-space:nowrap}
+@media(max-aspect-ratio:1/1){
+main{grid-template-columns:100%;grid-template-rows:54% 46%;padding:2vh 3vw}
+section{gap:2vh}
+#day{font-size:12vw}#period{font-size:9vw}#date{font-size:8vw}
+}
+</style>
+<header hidden aria-live="polite"></header>
+<main>
+<svg viewBox="-110 -110 220 220" role="img">
+<g text-anchor="middle" id="numbers"></g>
+<path id="hour" d="M0 0V-50" stroke-width="5"/>
+<path id="minute" d="M0 0V-73" stroke-width="4"/>
+<circle r="3.3"/>
+</svg>
+<section><div id="day"></div><div id="period"></div><div id="date"></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+for(let i=1;i<=12;i++){
+  const angle=i*Math.PI/6
+  const n=document.createElementNS('http://www.w3.org/2000/svg','text')
+  n.setAttribute('x',93*Math.sin(angle))
+  n.setAttribute('y',6-93*Math.cos(angle))
+  n.textContent=i
+  $('#numbers').append(n)
+}
+function fit(){
+  for(const el of document.querySelectorAll('section div')){
+    el.style.fontSize=''
+    const ratio=$('section').clientWidth/el.scrollWidth
+    if(ratio<1) el.style.fontSize=parseFloat(getComputedStyle(el).fontSize)*ratio*.98+'px'
+  }
+}
+function tick(){
+  const now=new Date(), h=now.getHours(), m=now.getMinutes()
+  $('#hour').setAttribute('transform','rotate('+(30*(h%12)+m/2)+')')
+  $('#minute').setAttribute('transform','rotate('+6*m+')')
+  $('svg').setAttribute('aria-label',now.toTimeString().slice(0,5))
+  const day=now.toLocaleDateString('nl-NL',{weekday:'long'})
+  $('#day').textContent=day[0].toUpperCase()+day.slice(1)
+  $('#period').textContent=['Nacht','Ochtend','Middag','Avond'][Math.floor(h/6)]
+  $('#date').textContent=now.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})
+  fit()
+  clearTimeout(tick.timer)
+  tick.timer=setTimeout(tick,60000-Date.now()%60000+20)
+}
+async function message(){
+  if(location.protocol==='file:')return
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),10000)
+  let value=''
+  try{
+    const response=await fetch('./bericht.json',{cache:'no-store',signal:controller.signal})
+    if(response.ok){
+      const data=await response.json()
+      if(typeof data.bericht==='string')value=data.bericht.trim()
     }
-    time {
-      font: 700 min(29vw, 62vh) / 1 system-ui, sans-serif;
-      font-variant-numeric: tabular-nums;
-    }
-    noscript { font: 1.25rem system-ui, sans-serif; }
-  </style>
-</head>
-<body>
-  <main>
-    <time id="clock"></time>
-    <noscript>Zet JavaScript aan om de klok te zien.</noscript>
-  </main>
-  <script>
-    const clock = document.querySelector('#clock');
-    const format = new Intl.DateTimeFormat('nl-NL', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23'
-    });
-
-    function updateClock() {
-      const currentTime = format.format(new Date());
-      if (clock.dateTime !== currentTime) {
-        clock.dateTime = currentTime;
-        clock.textContent = currentTime;
-      }
-    }
-
-    updateClock();
-    setInterval(updateClock, 1000);
-    document.addEventListener('visibilitychange', updateClock);
-  </script>
-</body>
+  }catch{}finally{clearTimeout(timer)}
+  $('header').textContent=value
+  $('header').hidden=!value
+}
+tick()
+message()
+setInterval(message,60000)
+addEventListener('resize',fit)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();message()}})
+</script>
 </html>
