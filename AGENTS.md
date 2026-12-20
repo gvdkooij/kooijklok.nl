@@ -7,7 +7,7 @@ Gebruik dit draaiboek voor een volgende tablet. De website en de koppeling met G
 **Druk kort op volume + − + − + −** (drie keer harder en zachter). Begin met harder, laat elke knop los en houd ongeveer een halve seconde tussen de drukken. Druk ze niet tegelijk in. Bij een fout of lange pauze wacht je twee seconden en begin je opnieuw.
 
 - Na het starten van `kloktouch clock` zijn aanrakingen geblokkeerd. De eerste reeks geeft het scherm vrij. Dezelfde reeks blokkeert het opnieuw.
-- Fully blijft vastgezet. Om de app te verlaten volg je na het vrijgeven stap 5.
+- Veeg na het vrijgeven vanaf de onderrand omhoog en tik op de ronde Home-knop om Fully te verlaten. Open eerst Fully opnieuw vóór je de aanrakingen blokkeert. De blokkering geldt voor het hele scherm.
 - De combinatie werkt zonder USB zolang de nieuwe helper draait. Na een herstart opent Fully vanzelf, maar moet je stap 4 opnieuw via ADB uitvoeren. Op de oorspronkelijke A10 kan dit met **Klok vastzetten.command**.
 
 ## 1. Tablet koppelen
@@ -89,7 +89,7 @@ Controleer of de tijden kloppen en de test met `<nil>` eindigt. Start de helper 
 
 ## 3. Aanrakingen blokkeren zonder PLUS
 
-Androids app-vastzetten houdt Fully op de voorgrond. De aparte helper hieronder blokkeert ook fysieke tikken en vegen, inclusief het linkermenu. Dit is bescherming tegen onbedoeld bedienen, geen beveiligde kiosk. De fysieke knoppen en ADB blijven werken. Iedereen die de combinatie kent kan de bediening vrijgeven. Er is geen pincode.
+Laat zowel Androids app-vastzetten als de kioskmodus van Fully uit. Alleen de helper hieronder blokkeert fysieke tikken en vegen, inclusief het linkermenu. Dit is bescherming tegen onbedoeld bedienen, geen beveiligde kiosk. De fysieke knoppen en ADB blijven werken. Iedereen die de combinatie kent kan de bediening vrijgeven. Er is geen pincode.
 
 **Na elke herstart** opent Fully automatisch, maar de aanraakblokkering stopt. Herhaal dan alleen stap 4 als de helper nog op de tablet staat. Zonder Mac kun je de bediening herstellen door de tablet opnieuw op te starten.
 
@@ -112,19 +112,14 @@ mv kloktouch.new kloktouch && echo "Knopbediening geïnstalleerd"
 
 Ga alleen verder als **Knopbediening geïnstalleerd** verschijnt. Zonder argument controleert de nieuwe helper of hij de sensor en de volumeknoppen kan openen en de knopstatus kan lezen. Hij sluit daarna stil af. Bij een fout blijft de oude versie staan. Stap 4 start de nieuwe versie. Houd stap 5 bij de hand.
 
-## 4. Klok vastzetten
+## 4. Aanraakblokkering starten
 
 Open Fully schermvullend. Als de navigatiebalk blijft staan, gebruik stap 5 en breng Fully opnieuw naar de voorgrond. Voer daarna dit blok uit. Gebruik nooit een vast taaknummer.
 
 ```sh
-adb shell settings put system lock_to_app_enabled 1
-# Alleen op een speciale kloktablet zonder bestaande beveiligde schermcode
-adb shell settings put secure lock_to_app_exit_locked 0
 adb shell '
-task=$(dumpsys activity activities | grep topResumedActivity | grep -F "de.ozerov.fully/.FullyActivity " | sed -n "s/.* t\([0-9]*\).*/\1/p" | head -1)
-if [ -z "$task" ]; then echo "Open eerst de klok in Fully."; exit 1; fi
-if ! dumpsys activity activities | grep -q mLockTaskModeState=PINNED; then am task lock "$task"; sleep 1; fi
-dumpsys activity activities | grep -q mLockTaskModeState=PINNED || exit 1
+dumpsys activity activities | grep topResumedActivity | grep -qF "de.ozerov.fully/.FullyActivity " || { echo "Open eerst Fully Kiosk Browser."; exit 1; }
+dumpsys activity activities | grep -q mLockTaskModeState=NONE || { echo "Hef eerst het vastzetten van Fully op."; exit 1; }
 if ! pidof kloknacht >/dev/null && [ -x /data/local/tmp/kloknacht ]; then
  nohup /data/local/tmp/kloknacht </dev/null >/dev/null 2>&1 &
 fi
@@ -133,18 +128,18 @@ if ! pidof kloktouch >/dev/null; then
  sleep 1
 fi
 pidof kloktouch >/dev/null || exit 1
-echo "De klok staat vast. De knopbediening draait."
+echo "De knopbediening draait."
 '
 adb shell dumpsys activity activities | grep mLockTaskModeState
 adb shell pidof kloktouch
 ```
 
-Verwacht PINNED en een procesnummer. Een procesnummer geeft niet aan of de aanrakingen op dat moment geblokkeerd zijn.
+Verwacht mLockTaskModeState=NONE en een procesnummer. Een procesnummer geeft niet aan of de aanrakingen op dat moment geblokkeerd zijn.
 
 ### Praktijktest bij installatie
 
-1. Wacht tot de melding van Android verdwijnt. Veeg fysiek vanaf de linkerrand. Bij een pas gestarte helper blijft het menu dicht.
-2. Druk **+ − + − + −**. Veeg opnieuw vanaf links. Het Fully-menu moet nu openen. Sluit het door naast het menu te tikken.
+1. Veeg fysiek vanaf de linkerrand. Bij een pas gestarte helper blijft het menu dicht.
+2. Druk **+ − + − + −**. Veeg opnieuw vanaf links. Het Fully-menu moet nu openen. Sluit het door naast het menu te tikken. Test of Home werkt en open Fully opnieuw.
 3. Druk nogmaals **+ − + − + −**. Controleer dat het menu dicht blijft en de klok doorloopt. Test ook zonder USB. Laat de tablet uiteindelijk geblokkeerd achter.
 4. Werkt de reeks niet, controleer beide apparaatnamen uit stap 3 en of de nieuwe helper draait. Gebruik echte knoppen en een echte vinger. ADB-invoer simuleert deze fysieke test niet.
 
@@ -161,7 +156,7 @@ adb shell dumpsys activity activities | grep mLockTaskModeState
 adb shell am task lock stop
 ```
 
-Je kunt na het herstellen van aanrakingen op de A10 ook vanaf onder omhoog vegen en Terug en Overzicht tegelijk vasthouden. Herstarten is de nooduitgang. Kopieer oude Mac-snelkoppelingen niet blind naar een volgende tablet. Die bevatten het serienummer van het eerste apparaat.
+Alleen bij een oude configuratie met PINNED kun je na het herstellen van aanrakingen op de A10 ook vanaf onder omhoog vegen en Terug en Overzicht tegelijk vasthouden. Herstarten is de nooduitgang. Kopieer oude Mac-snelkoppelingen niet blind naar een volgende tablet. Die bevatten het serienummer van het eerste apparaat.
 
 ## 6. Website en automatische publicatie
 
