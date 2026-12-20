@@ -78,3 +78,10 @@ nav button{padding-inline:10px}
 #own .entry{display:flex;gap:8px;align-items:stretch;margin-top:6px}
 #own .entry input{margin:0;flex:1}
 #own .entry button{padding:8px 11px;font-size:14px}
+#own summary{font-weight:650;cursor:pointer;color:var(--green)}
+#own details[open]>summary{margin-bottom:18px}
+#metres{display:block;font-size:clamp(36px,5vw,56px);line-height:1.15;letter-spacing:-1.8px}
+#otrows{max-height:520px;overflow:auto;align-content:start}
+#matches button{overflow-wrap:anywhere;white-space:normal}
+#fix{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));font-size:15px}
+#own .notice{font-size:15px}

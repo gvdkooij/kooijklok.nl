@@ -1,3 +1,4 @@
+import {diagnostic,panels} from './diagnose.js?v=1'
 import {events,eventLabel} from '../display.js'
 import {monitor} from './live.js'
 const $=q=>document.querySelector(q), root=$('#root'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -27,8 +28,8 @@ function login(){
 const headings=['Beheer je klok','Scherm en bericht','Google Agenda','Fotoalbums','Fotoplanning','Babyfoon','Tablet koppelen','Je account']
 const descriptions=['Alle instellingen voor je klok op één plek.','Kies de dagelijkse rusttijden en het bericht boven de klok.','Toon afspraken van vandaag boven de klok.','Kies meerdere foto’s tegelijk vanaf je telefoon of laptop.','Laat een album of één foto op vaste momenten zien.','Live beeld en geluid tussen twee apparaten. Er worden geen opnames gemaakt.','Geef één tablet toegang tot je foto’s, berichten en afspraken.','Wijzig je inloggegevens voor dit beheerpaneel.']
 names.push('OwnTracks')
-headings.push('OwnTracks koppelen')
-descriptions.push('Verbind één Android-telefoon met Kooijklok.')
+headings.push('OwnTracks')
+descriptions.push('Controleer de verbinding, de laatste melding en de afstand tot je bestemming.')
 paths.push('M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10')
 const weekdays=['Ma','Di','Wo','Do','Vr','Za','Zo']
 function render(i=page){
@@ -159,15 +160,15 @@ function ownTracks(body){
   if(ended)return
   const on=data.status==='connected',pending=data.status==='pending'
   const until=pending?new Date(data.until*1000).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):''
-  body.innerHTML=`<div id="own" class="grid"><div class="panel stack">
+  body.innerHTML=`<div id="own" class="stack"><div class="panel stack">
   <div class="row wide"><h2>Verbinding</h2>${pill(on,'Gekoppeld',pending?'Wacht op de app':'Niet gekoppeld')}</div>
-  ${on?'<p>Het eerste bericht van OwnTracks is ontvangen. Je hoeft verder niets te doen.</p>':pending?`<p>Maak vóór <b>${until}</b> verbinding. De status verandert automatisch na het eerste geldige bericht.</p>
+  ${on?'<p>De koppeling is bevestigd. Bekijk het logboek voor recente berichten.</p>':pending?`<p>Maak vóór <b>${until}</b> verbinding. De status verandert automatisch na het eerste geldige bericht.</p>
   ${entry('ownurl','URL','https://kooijklok.nl/owntracks.php')}
   ${entry('ownuser','Gebruikersnaam','kooijklok')}
   ${data.secret?entry('ownpass','Appwachtwoord',data.secret)+'<small>Dit wachtwoord is alleen nu zichtbaar. Deel het uitsluitend met het bedoelde toestel.</small>':'<p class="notice">Het appwachtwoord wordt maar één keer getoond. Annuleer en begin opnieuw als je het kwijt bent.</p>'}
-  <small id="otcheck" role="status">Wachten op verbinding…</small>`:'<p>Maak aparte inloggegevens voor de OwnTracks-app. Je hebt daarna 15 minuten om de eerste verbinding te maken.</p>'}
+  `:'<p>Maak aparte inloggegevens voor de OwnTracks-app. Je hebt daarna 15 minuten om de eerste verbinding te maken.</p>'}
   ${on||pending?`<button type="button" id="ownstop" class="danger">${on?'OwnTracks loskoppelen':'Koppeling annuleren'}</button>`:'<button type="button" id="ownstart">Koppeling starten</button>'}
-  </div><div class="panel stack"><h2>Zo stel je de telefoon in</h2>
+  </div><div class="grid">${panels}</div><details class="panel" ${on?'':'open'}><summary>Zo stel je de telefoon in</summary><div class="stack">
   <p>Gebruik de Android-telefoon die je wilt koppelen. Houd deze beheerpagina open, eventueel op je laptop. Heb je al een verbinding in OwnTracks? Bewaar de bestaande instellingen voordat je ze wijzigt.</p>
   <ol>
    <li>Installeer <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noreferrer">OwnTracks via Google Play</a>. Open de app en doorloop de introductie.</li>
@@ -182,29 +183,32 @@ function ownTracks(body){
    <li>Ga terug naar deze pagina. Binnen enkele seconden verschijnt <b>Gekoppeld</b>. Je bent klaar. Laat de app voor nu op <b>Handmatig</b> staan.</li>
   </ol>
   <details><summary>Geen verbinding?</summary><p>Controleer internet, de volledige URL en de referenties. Bij fout 401 klopt het appwachtwoord niet of is de aanmeldtijd verstreken. Annuleer zo nodig de koppeling, start opnieuw en vervang het wachtwoord in OwnTracks. Controleer bij fout 400 of je HTTP gebruikt en geen extra berichtversleuteling hebt ingesteld. Laat HTTPS aan.</p></details>
-  <p class="line">OwnTracks kan bij het verbinden al een locatie meesturen. Kooijklok bewaart alleen de koppelstatus en een controlewaarde voor het appwachtwoord. Locaties worden niet opgeslagen of weergegeven.</p>
-  <small>Gebruik dit alleen met passende toestemming. Loskoppelen blokkeert de toegang tot Kooijklok. Zet ook de verbinding in de app uit om verzending te stoppen.</small></div></div>`
+  <p class="line">OwnTracks kan bij het verbinden al een locatie meesturen. Kooijklok bewaart je gekozen doel, de laatste afstand met meetgegevens en het logboek. De gps-coördinaten van de telefoon worden na het berekenen van de afstand weggegooid.</p>
+  <small>Gebruik dit alleen met passende toestemming. Loskoppelen blokkeert de toegang tot Kooijklok. Zet ook de verbinding in de app uit om verzending te stoppen.</small></div></details></div>`
   for(const button of body.querySelectorAll('[data-copy]'))button.onclick=async()=>{
    const input=document.getElementById(button.dataset.copy)
    try{await navigator.clipboard.writeText(input.value);toast('Gekopieerd')}
    catch{input.select();toast('Kopieer de geselecteerde tekst handmatig.')}
   }
   if(!pending&&!on)$('#ownstart').onclick=()=>run(async()=>{
-   const res=await api('own-start',{});if(!ended)draw(res)
+   const res=await api('own-start',{});if(!ended){clearTimeout(timeout);draw({...data,...res,log:{}})}
   })
   else $('#ownstop').onclick=()=>run(async()=>{
    if(!confirm('Appwachtwoord intrekken? De telefoon kan daarna geen berichten meer afleveren.'))return
-   const res=await api('own-stop',{});version++;clearTimeout(timeout);draw(res)
+   const res=await api('own-stop',{});version++;clearTimeout(timeout);draw({...data,...res,log:{}})
   })
-  if(pending){
+  {
+   const diag=diagnostic(body,api,run,toast)
    const current=++version
+   diag.update(data)
    async function poll(){
     if(ended||version!==current)return
     try{
+     const revision=diag.revision()
      const res=await api('own-status',{})
      if(ended||version!==current)return
-     if(res.status!=='pending'||res.until!==data.until){draw(res);if(res.status==='off')toast('De koppelcode is verlopen of ingetrokken.');return}
-     $('#otcheck').textContent='Wachten op verbinding…'
+     if(res.status!==data.status||(pending&&res.until!==data.until)){draw(res);if(res.status==='off')toast('De koppelcode is verlopen of ingetrokken.');return}
+     if(revision===diag.revision())diag.update(res)
     }catch{if(ended||version!==current)return;$('#otcheck').textContent='Verbinding controleren mislukt. Nieuwe poging volgt.'}
     timeout=setTimeout(poll,5000)
    }

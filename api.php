@@ -31,6 +31,7 @@ function google($url){
  if(!curl_exec($c)||curl_getinfo($c,CURLINFO_RESPONSE_CODE)!==200||!str_contains(substr($buf,0,100),'BEGIN:VCALENDAR'))return false;
  return $buf;
 }
+require __DIR__.'/ownlib.php';
 $receiver=defined('OWNTRACKS_RECEIVER');
 $action=$receiver?'receive':($_GET['do']??'');
 $post=$_SERVER['REQUEST_METHOD']==='POST';
@@ -53,12 +54,17 @@ if($receiver){
   [$user,$pass]=array_pad(explode(':',(string)base64_decode($match[1],true),2),2,'');
  }
  if(!$link||!hash_equals($link['hash'],digest($pass))||$user!=='kooijklok'||(!$link['connected']&&$link['until']<=$now)){
+  if($link)otRecord('auth',401);
   header('WWW-Authenticate: Basic realm="OwnTracks"');
   fail('Ongeldige koppeling.',401);
  }
- // Discard the body immediately. Only the first successful handshake changes state.
+ // Persist only timing, diagnostic codes and the latest derived distance.
  $packet=json_decode(file_get_contents('php://input'),true,32);
- if(!is_string($packet['_type']??null)||!trim($packet['_type']))fail('Geen OwnTracks-bericht.');
+ if(!is_string($packet['_type']??null)||!trim($packet['_type'])){otRecord('invalid',400);fail('Geen OwnTracks-bericht.');}
+ if($packet['_type']==='location'){
+  if(!otValid($packet['lat']??null,$packet['lon']??null)){otRecord('coords',400);fail('Ongeldige positie.');}
+  otRecord('position',200,$packet);
+ }else otRecord(in_array($packet['_type'],['status','transition','encrypted'],true)?$packet['_type']:'other',200);
  unset($packet);
  if(!$link['connected']){
   $a['owntracks']['connected']=true;
@@ -129,20 +135,36 @@ if($action==='view'||$action==='state'){
 }
 if(!$admin)fail('Alleen voor beheer.',403);
 switch($action){
+ case 'own-find':
+  $q=label($b['q']??'',180);
+  flock($lock,LOCK_UN);
+  out(['results'=>otLookup($q)]);
+ case 'own-target':
+  if(!empty($b['clear']))$target=[];
+  else{
+   $lat=$b['lat']??null;$lon=$b['lon']??null;
+   if(!otValid($lat,$lon))fail('Controleer beide coördinaten.');
+   $target=['label'=>label($b['label']??'Gps-punt',240),'lat'=>(float)$lat,'lon'=>(float)$lon];
+  }
+  $d=getj('ot-log.json');unset($d['fix']);savej('ot-log.json',$d);
+  savej('ot-target.json',$target);out(['ok'=>true]);
+ case 'own-clear':
+  savej('ot-log.json',[]);out(['ok'=>true]);
  case 'own-status':
   $link=$a['owntracks']??null;
   if($link&&!$link['connected']&&$link['until']<=$now){
    unset($a['owntracks']);savej('account.json',$a);$link=null;
   }
-  out(['status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
+  out(['log'=>getj('ot-log.json'),'target'=>getj('ot-target.json'),'now'=>$now,'status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
  case 'own-start':
   if(isset($a['owntracks'])&&($a['owntracks']['connected']||$a['owntracks']['until']>$now))fail('Verbreek eerst de bestaande koppeling.',409);
   $secret=rtrim(strtr(base64_encode(random_bytes(18)),'+/','-_'),'=');
+  savej('ot-log.json',[]);
   $a['owntracks']=['hash'=>digest($secret),'connected'=>false,'until'=>$now+900];
   savej('account.json',$a);
   out(['status'=>'pending','until'=>$now+900,'secret'=>$secret]);
  case 'own-stop':
-  unset($a['owntracks']);savej('account.json',$a);out(['status'=>'off']);
+  unset($a['owntracks']);savej('account.json',$a);savej('ot-log.json',[]);out(['status'=>'off']);
  case 'logout':unset($a['sessions'][$session]);savej('account.json',$a);cookieK('beheer','',1);out();
  case 'password':
   if(!password_verify($b['old']??'',$a['hash']))fail('Huidig wachtwoord onjuist.');
