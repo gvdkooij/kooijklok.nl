@@ -55,7 +55,7 @@ function render(i=page){
  }
  if(i===4)planning(body)
  if(i===5)stop=monitor(body,api,toast)
- if(i===6)body.innerHTML=`<div class="grid"><div class="panel stack"><h2>Klok verbinden</h2><div>${pill(s.paired,'Eén tablet gekoppeld','Geen tablet gekoppeld')}</div><p>Open <a href="/" target="_blank">kooijklok.nl</a> op de nieuwe tablet. Tik vijf keer snel op de weekdag en vul de code in. Doe dit vóór je aanrakingen blokkeert.</p><p>Bij koppeling wordt de vorige tablet afgemeld. De code is vijf minuten geldig.</p><div id="code" class="code"></div><button id="generate">Koppelcode maken</button>${s.paired?'<button class="danger" id="unpair">Tablet loskoppelen</button>':''}</div><div class="panel stack"><h2>Android-scherm</h2><div>${pill(agent,'Schakelaar online','Schakelaar offline')}</div><p>De schermschakelaar regelt de fysieke slaapstand op de A10. De koppelcode geeft alleen toegang tot de inhoud.</p><p>Na een herstart start je de aanraakblokkering en schermschakelaar opnieuw met ‘Klok vastzetten’ op de Mac.</p></div></div>`
+ if(i===6)body.innerHTML=`<div class="grid"><div class="panel stack"><h2>Klok verbinden</h2><div>${pill(s.paired,'Eén tablet gekoppeld','Geen tablet gekoppeld')}</div><p>Open https://kooijklok.nl/beheer/ in Fully op de tablet die de klok moet tonen. Log daar in en koppel die browser. Daarna word je daar automatisch uitgelogd uit Beheer.</p><p>Alleen de gekoppelde browser ziet de klok. Een nieuwe koppeling vervangt de vorige.</p>${s.device?'<a class="button" href="/">Klok bekijken</a>':'<button id="generate">Deze browser als klok koppelen</button>'}${s.paired?'<button class="danger" id="unpair">Tablet loskoppelen</button>':''}</div><div class="panel stack"><h2>Android-scherm</h2><div>${pill(agent,'Schakelaar online','Schakelaar offline')}</div><p>De schermschakelaar regelt de fysieke slaapstand op de A10. De browserkoppeling geeft alleen toegang tot de inhoud.</p><p>Na een herstart start je de aanraakblokkering en schermschakelaar opnieuw met ‘Klok vastzetten’ op de Mac.</p></div></div>`
  if(i===7)body.innerHTML=`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
 }
 
@@ -130,7 +130,10 @@ document.onclick=e=>{
  if(d.page!=null){edit='';render(Number(d.page));window.scrollTo(0,0);return}
  if(d.edit){edit=d.edit;render();window.scrollTo(0,0);return}
  if(b.id==='logout')return run(async()=>{await api('logout',{});login()})
- if(b.id==='generate')return run(async()=>{$('#code').textContent=(await api('code',{})).code})
+ if(b.id==='generate'){
+ if(confirm('Wil je alleen DEZE browser als klok gebruiken? De huidige tablet verliest toegang. Doe dit uitsluitend in Fully op de bedoelde tablet.'))run(async()=>{await api('pair',{confirm:'replace-device'});location.replace('/')})
+ return
+ }
  if(d.delete||b.id==='unpair'||b.id==='disconnect'){
  const question=d.delete?s.albums[d.delete]?'Dit album met alle foto’s en fotomomenten verwijderen?':s.photos[d.delete]?'Deze foto en bijbehorende fotomomenten verwijderen?':'Dit fotomoment verwijderen?':b.id==='unpair'?'De gekoppelde tablet afmelden?':'Google Agenda loskoppelen?'
  if(confirm(question))run(async()=>{

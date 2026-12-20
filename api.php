@@ -77,12 +77,6 @@ if($action==='agent'){
  if(!hash_equals($a['agent'],digest($b['key']??'')))fail('Geen toegang.',403);
  touch(DIR.'agent-seen');out($s['night']);
 }
-if($action==='pair'){
- rate('pair',15);
- if(($a['until']??0)<$now||!hash_equals($a['pair'],digest((string)($b['code']??''))))fail('Code onjuist of verlopen.');
- unset($a['until'],$a['pair']);$key=token();$a['device']=digest($key);savej('account.json',$a);
- cookieK('klok',$key,$now+31536000);out(['ok'=>true]);
-}
 // The clock feed belongs only to the paired display. Admin sessions manage albums separately.
 if($action==='view'&&!$device)fail('Alleen beschikbaar op de gekoppelde tablet.',401);
 if(!$admin&&!$device)fail('Log in om verder te gaan.',401);
@@ -118,8 +112,12 @@ switch($action){
   $user=label($b['user'],64);
   if(strlen($b['pass'])<14||strlen($b['pass'])>72)fail('Gebruik 14 tot 72 tekens.');
   $a['user']=$user;$a['hash']=password_hash($b['pass'],PASSWORD_DEFAULT);$a['sessions']=[];login();
- case 'code':
-  $code=(string)random_int(10000000,99999999);$a['pair']=digest($code);$a['until']=$now+300;savej('account.json',$a);out(['code'=>$code]);
+ case 'pair':
+  if(($b['confirm']??'')!=='replace-device')fail('Bevestig de koppeling.');
+  $key=token();$a['device']=digest($key);
+  unset($a['pair'],$a['until'],$a['sessions'][$session]);
+  savej('account.json',$a);
+  cookieK('klok',$key,$now+31536000);cookieK('beheer','',1);out(['ok'=>true]);
  case 'unpair':unset($a['device'],$a['pair'],$a['until']);savej('account.json',$a);out();
  case 'night':
   $start=hm($b['start']);$end=hm($b['end']);

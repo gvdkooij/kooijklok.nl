@@ -1,4 +1,23 @@
-<!doctype html>
+<?php
+declare(strict_types=1);
+header('Cache-Control: private, no-store, max-age=0');
+header('Vary: Cookie');
+header('X-Robots-Tag: noindex, nofollow');
+header("Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'");
+header('Referrer-Policy: no-referrer');
+$cookie = $_COOKIE['__Host-klok'] ?? '';
+$account = __DIR__.'/klok-prive/account.json';
+$valid = false;
+if (is_string($cookie) && preg_match('/^[0-9a-f]{64}$/D', $cookie) && is_file($account)) {
+    $record = json_decode((string)@file_get_contents($account), true);
+    $valid = isset($record['device']) && hash_equals($record['device'], hash('sha256', $cookie));
+}
+if (!$valid) {
+    http_response_code(403);
+    exit;
+}
+header('Content-Type: text/html; charset=utf-8');
+?><!doctype html>
 <html lang="nl">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -27,9 +46,6 @@ main{position:relative}
 #picture:not([hidden]){animation:show 16s infinite}
 @keyframes show{0%,55%{opacity:1}60%,95%{opacity:0}100%{opacity:1}}
 
-dialog{font:22px system-ui;border:0;border-radius:20px;padding:24px}
-dialog input,dialog button{font:inherit;padding:12px;max-width:75vw}
-dialog::backdrop{background:#000a}
 </style>
 <header hidden aria-live="polite"></header>
 <main>
@@ -42,9 +58,7 @@ dialog::backdrop{background:#000a}
 <section><div id="day"></div><div id="period"></div><div id="date"></div></section>
 <img id="picture" alt="" hidden>
 </main>
-<dialog><form id="link"><h2>Klok koppelen</h2><p>Vul de code uit Kooijklok Beheer in.</p>
-<input id="pair" inputmode="numeric" placeholder="8 cijfers" pattern="[0-9]{8}" required autocomplete="off">
-<p id="error"></p><button type="button" id="cancel">Annuleren</button> <button>Koppelen</button></form></dialog>
+
 <script>
 const $=s=>document.querySelector(s)
 for(let i=1;i<=12;i++){
@@ -78,5 +92,5 @@ function tick(){
 tick()
 document.addEventListener('visibilitychange',tick)
 </script>
-<script type="module" src="/clock.js"></script>
+<script type="module" src="/clock.js?v=private1"></script>
 </html>

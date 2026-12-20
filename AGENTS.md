@@ -66,9 +66,9 @@ Controleer op het scherm of Fully vanzelf verschijnt met links de analoge klok e
 
 ### Beheer en koppeling vóór het vastzetten
 
-Open **https://kooijklok.nl/beheer/** op de beheertelefoon of laptop. Meld aan, kies **Tablet → Koppelcode maken**. Tik in Fully op de nieuwe klok vijf keer binnen vier seconden op de weekdag. Vul de acht cijfers binnen vijf minuten in. De code is eenmalig. Controleer de status in Beheer. Herhaal na wissen van de cookies of na afloop van het tabletcookie (één jaar). Gebruik nooit het beheerwachtwoord als start-URL.
+Laat de bestaande koppeling intact als de klok al werkt. Bij eerste gebruik of na het wissen van cookies open je **https://kooijklok.nl/beheer/** in Fully op de bedoelde tablet. Log in en kies **Tablet → Deze browser als klok koppelen**. Bevestig alleen op de bedoelde tablet. De vorige koppeling vervalt. De beheersessie in deze browser wordt beëindigd en de klok opent. Zorg dat de Start URL op https://kooijklok.nl/ staat. Bewaar geen beheerwachtwoord op de tablet. De apparaatsleutel staat in een beveiligde cookie met een looptijd van één jaar. 
 
-In **Scherm** kun je de dagelijkse nachtstand en de tekst van de blauwe balk instellen. **Agenda** accepteert een geheim Google iCal-adres voor alleen-lezen. Gebruik een aparte agenda, want ook de gekoppelde tablet heeft toegang tot de inhoud. Gebruik **Albums** voor meerdere foto's tegelijk en **Planning** om een album of foto te tonen. In **Account** kun je het wachtwoord wijzigen. De openbare basisklok toont zonder koppeling geen beheerinhoud.
+In **Scherm** kun je de dagelijkse nachtstand en de tekst van de blauwe balk instellen. **Agenda** accepteert een geheim Google iCal-adres voor alleen-lezen. Gebruik een aparte agenda, want ook de gekoppelde tablet heeft toegang tot de inhoud. Gebruik **Albums** voor meerdere foto's tegelijk en **Planning** om een album of foto te tonen. In **Account** kun je het wachtwoord wijzigen. De server levert de klok uitsluitend aan de gekoppelde browser. Een beheerlogin op zichzelf geeft geen toegang tot de klok.
 
 ### Fysieke nachtstand op de A10
 
@@ -165,11 +165,7 @@ Je kunt na het herstellen van aanrakingen op de A10 ook vanaf onder omhoog vegen
 
 ## 6. Website en automatische publicatie
 
-De openbare repository **gvdkooij/kooijklok.nl** is de bron. Wijzig `index.html` voor de opmaak. De klok gebruikt de lokale tijd van de tablet. De dagdelen beginnen om 00.00, 06.00, 12.00 en 18.00 uur. De pagina leest elke minuut `bericht.json`. Leeg, alleen spaties of onbereikbaar betekent geen blauwe balk.
-
-```json
-{"bericht": ""}
-```
+De openbare repository **gvdkooij/kooijklok.nl** is de bron. Wijzig `index.php` voor de opmaak. De klok gebruikt de lokale tijd van de tablet. De dagdelen beginnen om 00.00, 06.00, 12.00 en 18.00 uur. De gekoppelde tablet leest het bericht via de afgeschermde API. Gebruik Beheer → Scherm voor wijzigingen. Houd bericht.json leeg voor oude clients.
 
 Publiceer geen privéberichten, wachtwoorden, sleutels, serienummers of webhook-URL's. Ook de Git-geschiedenis is openbaar. Een push naar main werkt de server bij. Een reeds geopende pagina haalt een nieuw bericht zelf op, maar voor gewijzigde HTML moet je Fully herladen via **Goto Start URL** of de tablet herstarten en opnieuw vastzetten.
 
@@ -207,7 +203,9 @@ run_git rev-parse --short HEAD
 6. Controleer na een echte push eerst **Recent Deliveries** in GitHub en daarna **Recent webhook requests** in aaPanel. Vergelijk de laatste korte commitcode in de uitvoer met main. Een succesvolle HTTP-status alleen bewijst nog geen publicatie. Controleer vanuit een actuele lokale kopie van main ook de live bestanden.
 
 ```sh
-for f in index.html bericht.json; do
+# Verwacht zonder tabletkoppeling HTTP 403, ook voor beheerders.
+curl -s -o /dev/null -w '%{http_code}' https://kooijklok.nl/
+for f in beheer/index.html clock.js; do
   curl -fsSL "https://kooijklok.nl/$f" | cmp - "$f" && echo "$f live"
 done
 ```
