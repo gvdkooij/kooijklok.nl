@@ -29,7 +29,14 @@ export const panels=`<div class="stack">
   <small>Hemelsbreed vanaf de laatst gemelde positie, zonder route of reistijd. Na een doelwijziging is een nieuwe melding nodig.</small>
  </section>
  <section class="panel stack"><h2>Automatisch bijwerken</h2>
-  <p>Open op de telefoon de kaart in OwnTracks. Tik op het modussymbool en kies <b>Controlemodus → Beweging</b>. Bij Handmatig lijkt het symbool op een pauzeknop.</p>
+  <p>Open de kaart in OwnTracks. Kijk rechtsboven naast het pijltje omhoog voor Rapporteer. Tik op de knop met het symbool van de huidige stand. Zie je hem niet? Kijk onder <b>⋮</b>.</p>
+  <div class="stack" aria-label="De vier standen in OwnTracks">
+   <div class="row"><strong>■</strong> Stop</div>
+   <div class="row"><strong>Ⅱ</strong> Handmatig</div>
+   <div class="row"><strong>▶</strong> Grote wijzigingen</div>
+   <div class="row"><strong>Ⅱ▶</strong> <b>Beweging</b></div>
+  </div>
+  <p>Kies <b>Beweging</b> voor automatische meldingen tijdens de rit. Zie je boven de kaart al twee streepjes met een driehoek <b>Ⅱ▶</b>? Dan staat de telefoon goed.</p>
   <p>Beweging vraagt op Android standaard ongeveer elke 10 seconden een positie op. Dat kost meer batterij. Controleer voor ritten met het scherm uit de locatiemachtiging, precieze locatie en mobiel internet.</p>
   <p>Gebruik deze stand alleen met passende toestemming. Kies na de rit weer <b>Handmatig</b> voor losse meldingen via Rapporteer.</p>
   <small>Beheer leest de server iedere 5 seconden. De telefoon bepaalt hoe vaak hij verstuurt.</small>

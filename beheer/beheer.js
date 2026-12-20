@@ -1,4 +1,4 @@
-import {diagnostic,panels} from './diagnose.js?v=1'
+import {diagnostic,panels} from './diagnose.js?v=2'
 import {events,eventLabel} from '../display.js'
 import {monitor} from './live.js'
 const $=q=>document.querySelector(q), root=$('#root'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -172,7 +172,7 @@ function ownTracks(body){
   <p>Gebruik de Android-telefoon die je wilt koppelen. Houd deze beheerpagina open, eventueel op je laptop. Heb je al een verbinding in OwnTracks? Bewaar de bestaande instellingen voordat je ze wijzigt.</p>
   <ol>
    <li>Installeer <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noreferrer">OwnTracks via Google Play</a>. Open de app en doorloop de introductie.</li>
-   <li>Kies op de kaart bij <b>Controlemodus</b> (Monitoring Mode) de optie <b>Handmatig</b> (Manual). Zo start je geen doorlopende locatierapportage.</li>
+   <li>Tik op de kaart rechtsboven naast het pijltje omhoog op <b>■</b>, <b>Ⅱ</b>, <b>▶</b> of <b>Ⅱ▶</b>. Kies voor de eerste test <b>Ⅱ Handmatig</b>. Zo start je geen doorlopende locatierapportage.</li>
    <li>Tik hier in Beheer op <b>Koppeling starten</b>. Houd de gegevens bij de hand. Op dezelfde telefoon kun je met <b>Kopieer</b> steeds één veld overnemen en terugschakelen naar OwnTracks.</li>
    <li>Open in OwnTracks het menu <b>☰ → Instellingen → Verbinding</b> (Preferences → Connection). Kies bij <b>Modus</b> de optie <b>HTTP</b>.</li>
    <li>Vul onder <b>Endpoint → URL</b> het volledige adres in, inclusief <b>https://</b>. Controleer dat het eindigt op <b>/owntracks.php</b>.</li>
