@@ -10,7 +10,7 @@ const btn=(txt,page,cl='soft')=>`<button type="button" class="${cl}" data-page="
 const field=(name,title,type='text',value='',opts='')=>`<label>${title}<input type="${type}" name="${name}" value="${esc(value)}" ${opts}></label>`
 const del=(id,label='Verwijderen')=>`<button class="danger" type="button" data-delete="${id}">${label}</button>`
 const albumOpts=id=>list(s.albums).map(([k,v])=>`<option value="${k}" ${k===id?'selected':''}>${esc(v)}</option>`).join('')
-let s,page=0,album='',edit='',busy=false,stop=()=>{},timer
+let s,page=location.hash==='#owntracks'?8:0,album='',edit='',busy=false,stop=()=>{},timer
 function toast(t,err=false){const el=$('#toast');el.textContent=t;el.className=err?'err':'';el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,err?7000:3300)}
 async function api(action,data){
  const upload=data instanceof FormData
@@ -123,7 +123,7 @@ root.onsubmit=e=>{
   const r=await api(id,b)
   if(id==='rule')edit=''
   if(id==='album')album=r.id
-  if(id==='login')page=0
+  if(id==='login')page=location.hash==='#owntracks'?8:0
   await refresh()
   if(id!=='login')toast('Opgeslagen')
  })
@@ -132,7 +132,7 @@ document.onclick=e=>{
  const b=e.target.closest('button')
  if(!b||busy)return
  const d=b.dataset
- if(d.page!=null){edit='';render(Number(d.page));window.scrollTo(0,0);return}
+ if(d.page!=null){edit='';history.replaceState(null,'',d.page==='8'?'#owntracks':location.pathname);render(Number(d.page));window.scrollTo(0,0);return}
  if(d.edit){edit=d.edit;render();window.scrollTo(0,0);return}
  if(b.id==='logout')return run(async()=>{await api('logout',{});login()})
  if(b.id==='generate'){
@@ -167,8 +167,21 @@ function ownTracks(body){
   ${data.secret?entry('ownpass','Appwachtwoord',data.secret)+'<small>Dit wachtwoord is alleen nu zichtbaar. Deel het uitsluitend met het bedoelde toestel.</small>':'<p class="notice">Het appwachtwoord wordt maar één keer getoond. Annuleer en begin opnieuw als je het kwijt bent.</p>'}
   <small id="otcheck" role="status">Wachten op verbinding…</small>`:'<p>Maak aparte inloggegevens voor de OwnTracks-app. Je hebt daarna 15 minuten om de eerste verbinding te maken.</p>'}
   ${on||pending?`<button type="button" id="ownstop" class="danger">${on?'OwnTracks loskoppelen':'Koppeling annuleren'}</button>`:'<button type="button" id="ownstart">Koppeling starten</button>'}
-  </div><div class="panel stack"><h2>Op de Android-telefoon</h2>
-  <ol><li>Open OwnTracks en ga naar de verbindingsinstellingen. Kies de modus <b>HTTP</b>.</li><li>Vul de HTTPS-URL in. Schakel authenticatie in en vul bij Identificatie de gebruikersnaam en het appwachtwoord in. Kies als apparaatnaam bijvoorbeeld <b>telefoon</b>.</li><li>Sla op en laat OwnTracks één bericht versturen. Controleer hier of er ‘Gekoppeld’ staat.</li></ol>
+  </div><div class="panel stack"><h2>Zo stel je de telefoon in</h2>
+  <p>Gebruik de Android-telefoon die je wilt koppelen. Houd deze beheerpagina open, eventueel op je laptop. Heb je al een verbinding in OwnTracks? Bewaar de bestaande instellingen voordat je ze wijzigt.</p>
+  <ol>
+   <li>Installeer <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noreferrer">OwnTracks via Google Play</a>. Open de app en doorloop de introductie.</li>
+   <li>Kies op de kaart bij <b>Controlemodus</b> (Monitoring Mode) de optie <b>Handmatig</b> (Manual). Zo start je geen doorlopende locatierapportage.</li>
+   <li>Tik hier in Beheer op <b>Koppeling starten</b>. Houd de gegevens bij de hand. Op dezelfde telefoon kun je met <b>Kopieer</b> steeds één veld overnemen en terugschakelen naar OwnTracks.</li>
+   <li>Open in OwnTracks het menu <b>☰ → Instellingen → Verbinding</b> (Preferences → Connection). Kies bij <b>Modus</b> de optie <b>HTTP</b>.</li>
+   <li>Vul onder <b>Endpoint → URL</b> het volledige adres in, inclusief <b>https://</b>. Controleer dat het eindigt op <b>/owntracks.php</b>.</li>
+   <li>Vul onder <b>Identificatie</b> bij <b>Apparaat-ID</b> het woord <b>telefoon</b> in. Gebruik bij <b>Tracker</b> de twee letters <b>TF</b>.</li>
+   <li>Vul onder <b>Referenties</b> (Credentials) de gebruikersnaam <b>kooijklok</b> en het zojuist gemaakte <b>appwachtwoord</b> in. Houd je beheerwachtwoord privé. Bevestig ieder veld met <b>OK</b> als daarom wordt gevraagd.</li>
+   <li>Tik op <b>Opnieuw verbinden</b> (ronde pijlen) als die optie er staat. Ga terug naar de kaart. Wacht tot de telefoon een locatie heeft. Voor deze test volstaat locatietoegang tijdens gebruik.</li>
+   <li>Als Beheer nog wacht, tik dan één keer op <b>Rapporteer</b> (pijltje omhoog, Report Location). Dit stuurt de laatst bekende locatie mee. Doe dit alleen met passende toestemming.</li>
+   <li>Ga terug naar deze pagina. Binnen enkele seconden verschijnt <b>Gekoppeld</b>. Je bent klaar. Laat de app voor nu op <b>Handmatig</b> staan.</li>
+  </ol>
+  <details><summary>Geen verbinding?</summary><p>Controleer internet, de volledige URL en de referenties. Bij fout 401 klopt het appwachtwoord niet of is de aanmeldtijd verstreken. Annuleer zo nodig de koppeling, start opnieuw en vervang het wachtwoord in OwnTracks. Controleer bij fout 400 of je HTTP gebruikt en geen extra berichtversleuteling hebt ingesteld. Laat HTTPS aan.</p></details>
   <p class="line">OwnTracks kan bij het verbinden al een locatie meesturen. Kooijklok bewaart alleen de koppelstatus en een controlewaarde voor het appwachtwoord. Locaties worden niet opgeslagen of weergegeven.</p>
   <small>Gebruik dit alleen met passende toestemming. Loskoppelen blokkeert de toegang tot Kooijklok. Zet ook de verbinding in de app uit om verzending te stoppen.</small></div></div>`
   for(const button of body.querySelectorAll('[data-copy]'))button.onclick=async()=>{
