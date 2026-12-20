@@ -1,0 +1,145 @@
+import {events,eventLabel} from '../display.js'
+import {monitor} from './live.js'
+const $=q=>document.querySelector(q), root=$('#root'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const list=o=>Object.entries(o||{}),count=o=>list(o).length
+const names=['Overzicht','Scherm','Agenda','Albums','Planning','Babyfoon','Tablet','Account']
+const paths=['M3 11 12 3 21 11V21H15V14H9V21H3Z','M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z','M4 5H20V21H4ZM8 3V7M16 3V7M4 10H20M8 14H11M14 14H16M8 17H10','M3 4H21V20H3ZM3 17L9 11L14 16L17 13L21 17M15 8H16','M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 6V12L16 14','M3 6H15V18H3ZM15 10L21 7V17L15 14','M5 2H19V22H5ZM11 19H13','M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8M4 21C4 12 20 12 20 21']
+const icon=i=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[i]}"/></svg>`
+const pill=(on,yes,no)=>`<span class="pill ${on?'':'off'}">${on?yes:no}</span>`
+const btn=(txt,page,cl='soft')=>`<button type="button" class="${cl}" data-page="${page}">${txt}</button>`
+const field=(name,title,type='text',value='',opts='')=>`<label>${title}<input type="${type}" name="${name}" value="${esc(value)}" ${opts}></label>`
+const del=(id,label='Verwijderen')=>`<button class="danger" type="button" data-delete="${id}">${label}</button>`
+const albumOpts=id=>list(s.albums).map(([k,v])=>`<option value="${k}" ${k===id?'selected':''}>${esc(v)}</option>`).join('')
+let s,page=0,album='',edit='',busy=false,stop=()=>{},timer
+function toast(t,err=false){const el=$('#toast');el.textContent=t;el.className=err?'err':'';el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,err?7000:3300)}
+async function api(action,data){
+ const upload=data instanceof FormData
+ const r=await fetch('/api.php?do='+action,{method:data?'POST':'GET',headers:data?{'X-Klok':'1',...(!upload&&{'Content-Type':'application/json'})}:{},body:upload?data:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(24000)})
+ if(r.status===401&&action!=='login')login()
+ const v=await r.json().catch(()=>({error:'De server gaf geen geldig antwoord.'}))
+ if(!r.ok||v.error)throw Error(v.error||'Actie mislukt.')
+ return v
+}
+function login(){
+ stop();s=null;$('#logout').hidden=true
+ root.innerHTML=`<form class="panel stack login" id="login"><div class="eyebrow">Kooijklok beheer</div><h1>Inloggen</h1><p>Beheer je klok, foto’s en afspraken.</p>${field('user','Gebruikersnaam','text','','autocomplete="username" required')}${field('pass','Wachtwoord','password','','autocomplete="current-password" required')}<button>Inloggen →</button></form>`
+}
+const headings=['Beheer je klok','Scherm en bericht','Google Agenda','Fotoalbums','Fotoplanning','Babyfoon','Tablet koppelen','Je account']
+const descriptions=['Alle instellingen voor je klok op één plek.','Kies de dagelijkse rusttijden en het bericht boven de klok.','Toon afspraken van vandaag boven de klok.','Kies meerdere foto’s tegelijk vanaf je telefoon of laptop.','Laat een album of één foto op vaste momenten zien.','Live beeld en geluid tussen twee apparaten. Er worden geen opnames gemaakt.','Geef één tablet toegang tot je foto’s, berichten en afspraken.','Wijzig je inloggegevens voor dit beheerpaneel.']
+const weekdays=['Ma','Di','Wo','Do','Vr','Za','Zo']
+function render(i=page){
+ stop();stop=()=>{};page=i
+ if(!s)return login()
+ $('#logout').hidden=false
+ root.innerHTML=`<nav>${names.map((n,j)=>btn(icon(j)+n,j,i===j?'active':'')).join('')}</nav><h1>${headings[i]}</h1><p class="lead">${descriptions[i]}</p><div id="body"></div>`
+ const body=$('#body'),n=s.night,agent=Date.now()/1000-s.agentSeen<100
+ if(i===0){
+ const tile=(j,txt,go)=>`<button data-page="${j}" class="panel tile">${icon(j)}<h2>${names[j]}</h2><p>${esc(txt)}</p><b>${go} →</b></button>`
+ body.innerHTML=`<div class="split"><div class="hero"><svg class="dial" viewBox="0 0 200 200" fill="none" stroke="currentColor"><circle cx="100" cy="100" r="95" stroke-width="1.5"/>${Array.from({length:60},(_,j)=>`<path d="M100 10V${j%5?15:23}" stroke-width="${j%5?1:3}" transform="rotate(${6*j} 100 100)"/>`).join('')}<path id="hour" d="M100 100V53" stroke-width="6" stroke-linecap="round"/><path id="min" d="M100 100V32" stroke-width="4" stroke-linecap="round"/></svg><div><div class="eyebrow">Tijd in Nederland</div><time></time><p id="today"></p></div><div class="row wide">${pill(s.paired,'Tablet gekoppeld','Geen tablet gekoppeld')}${btn('Tablet beheren',6)}</div></div><div class="panel stack"><div class="row wide"><h2>Nachtstand</h2>${pill(n.on,'Aan','Uit')}</div><div class="fields"><div><small>Scherm uit</small><h2>${n.start}</h2></div><div><small>Scherm aan</small><h2>${n.end}</h2></div></div><p class="line">${n.on?'De klok volgt dit rooster elke dag.':'Het scherm blijft ook ’s nachts aan.'}</p><div>${btn('Tijden aanpassen',1,'')}</div></div></div><div class="tiles">${tile(2,s.agenda?'Google Agenda is gekoppeld.':'Nog geen agenda gekoppeld.','Agenda beheren')}${tile(3,count(s.albums)+' albums · '+count(s.photos)+' foto’s','Foto’s toevoegen')}${tile(4,count(s.rules)?count(s.rules)+' geplande momenten':'Nog geen foto’s ingepland.','Planning openen')}</div>`
+ const tick=()=>{const d=new Date(),time=d.toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'}),[h,m]=time.split(':').map(Number)
+ $('time').textContent=time;$('#today').textContent=d.toLocaleDateString('nl-NL',{timeZone:'Europe/Amsterdam',weekday:'long',day:'numeric',month:'long',year:'numeric'})
+ $('#hour').setAttribute('transform','rotate('+(h*30+m/2)+' 100 100)');$('#min').setAttribute('transform','rotate('+m*6+' 100 100)')}
+ tick();const t=setInterval(tick,10000);stop=()=>clearInterval(t)
+ }
+ if(i===1)body.innerHTML=`<div class="grid"><form id="night" class="panel stack"><h2>Nachtstand</h2><label class="row"><input type="checkbox" name="on" ${n.on?'checked':''}>Iedere nacht uitschakelen</label><div class="fields">${field('start','Scherm uit','time',n.start,'required')}${field('end','Scherm aan','time',n.end,'required')}</div><small>Nederlandse tijd. Het rooster geldt ook in het weekend.</small><div>${pill(agent,'Schermschakelaar online','Geen recente verbinding')}</div>${agent?'':'<p class="notice">Zonder de Android-helper wordt alleen de pagina zwart. Start na een herstart ‘Klok vastzetten’ via de Mac.</p>'}<button>Rooster opslaan</button></form><form id="message" class="panel stack"><h2>Bericht op de klok</h2><label>Tekst in de blauwe balk<textarea rows="4" name="message" maxlength="180" placeholder="Ik kom vanmiddag langs">${esc(s.message)}</textarea></label><p>Laat dit veld leeg om het bericht te verbergen. Afspraken blijven zichtbaar.</p><button>Bericht opslaan</button></form></div>`
+ if(i===2){
+ body.innerHTML=`<div class="grid"><form id="agenda" class="panel stack"><div class="row wide"><h2>Agenda koppelen</h2>${pill(s.agenda,'Gekoppeld','Niet gekoppeld')}</div><p>Open op een computer <a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noreferrer">Google Agenda</a>. Kies je agenda en ga naar <b>Agenda integreren</b>. Kopieer het geheime adres in iCal-indeling.</p>${field('url','Geheim iCal-adres','password','','autocomplete="off" required placeholder="https://calendar.google.com/…"')}<small>Dit adres geeft leestoegang tot de hele agenda. Gebruik bij voorkeur een aparte agenda voor deze klok. Deel het adres niet in de chat.</small><button>${s.agenda?'Agenda vervangen':'Agenda koppelen'}</button>${s.agenda?'<button type="button" id="disconnect" class="danger">Loskoppelen</button>':''}</form><div class="panel stack"><h2>Komende zeven dagen</h2><div id="events" class="stack">${s.agenda?'Afspraken ophalen…':'Koppel een agenda om de afspraken hier te bekijken.'}</div><small>De klok controleert ongeveer elke vijf minuten op wijzigingen. Alleen de eerstvolgende of lopende afspraak van vandaag staat op de klok.</small></div></div>`
+ const target=$('#events')
+ if(s.agenda)api('calendar').then(x=>events(x.ics)).then(ev=>target.innerHTML=ev.map(e=>'<p class="line">'+esc(eventLabel(e))+'</p>').join('')||'Geen afspraken gepland.').catch(e=>target.textContent=e.message)
+ }
+ if(i===3){
+ if(!s.albums[album])album=Object.keys(s.albums)[0]||''
+ const pics=list(s.photos).filter(([,p])=>p.album===album)
+ body.innerHTML=`<div class="stack"><form id="album" class="panel stack"><h2>Nieuw album</h2>${field('name','Albumnaam','text','','required maxlength="45" placeholder="Bijvoorbeeld Familie"')}<div><button>+ Album maken</button></div></form>${album?`<div class="panel stack"><label>Album kiezen<select id="choose">${albumOpts(album)}</select></label><div class="row wide"><h2>${esc(s.albums[album])} · ${pics.length}</h2>${del(album,'Album verwijderen')}</div><form id="upload" class="stack"><label>Foto’s selecteren<input type="file" id="files" accept="image/*" multiple required></label><small>De foto’s worden op je apparaat verkleind. Lukt een HEIC-foto niet? Kies dan een JPEG-versie.</small><div id="progress" role="status"></div><div class="row"><button>Foto’s uploaden</button>${btn('Inplannen →',4)}</div></form><div class="gallery">${pics.map(([id,p])=>`<div><img src="/api.php?do=photo&id=${id}" loading="lazy" alt="${esc(p.name)}"><small>${esc(p.name)}</small>${del(id)}</div>`).join('')}</div></div>`:'<p>Maak eerst een album. Daarna kun je meerdere foto’s tegelijk kiezen.</p>'}</div>`
+ if(album)$('#choose').onchange=e=>{album=e.target.value;render()}
+ }
+ if(i===4)planning(body)
+ if(i===5)stop=monitor(body,api,toast)
+ if(i===6)body.innerHTML=`<div class="grid"><div class="panel stack"><h2>Klok verbinden</h2><div>${pill(s.paired,'Eén tablet gekoppeld','Geen tablet gekoppeld')}</div><p>Open <a href="/" target="_blank">kooijklok.nl</a> op de nieuwe tablet. Tik vijf keer snel op de weekdag en vul de code in. Doe dit vóór je aanrakingen blokkeert.</p><p>Bij koppeling wordt de vorige tablet afgemeld. De code is vijf minuten geldig.</p><div id="code" class="code"></div><button id="generate">Koppelcode maken</button>${s.paired?'<button class="danger" id="unpair">Tablet loskoppelen</button>':''}</div><div class="panel stack"><h2>Android-scherm</h2><div>${pill(agent,'Schakelaar online','Schakelaar offline')}</div><p>De schermschakelaar regelt de fysieke slaapstand op de A10. De koppelcode geeft alleen toegang tot de inhoud.</p><p>Na een herstart start je de aanraakblokkering en schermschakelaar opnieuw met ‘Klok vastzetten’ op de Mac.</p></div></div>`
+ if(i===7)body.innerHTML=`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
+}
+
+function planning(body){
+ if(!count(s.photos)){body.innerHTML='<div class="panel stack"><p>Maak een album en voeg eerst foto’s toe.</p>'+btn('Naar albums',3)+'</div>';return}
+ const r=s.rules[edit]||{days:['1','2','3','4','5','6','7'],start:'09:00',end:'18:00',album:album||Object.values(s.photos)[0].album}
+ body.innerHTML=`<div class="grid"><form class="panel stack" id="rule"><h2>${edit?'Moment wijzigen':'Nieuw fotomoment'}</h2><label>Album<select name="album" id="ra">${albumOpts(r.album)}</select></label><label>Foto<select name="photo" id="rp"></select></label><img hidden id="preview" alt="Gekozen foto" width="140"><div class="days">${weekdays.map((day,j)=>`<label>${day}<input name="days" type="checkbox" value="${j+1}" ${r.days.includes(String(j+1))?'checked':''}></label>`).join('')}</div><div class="fields">${field('start','Vanaf','time',r.start,'required')}${field('end','Tot','time',r.end,'required')}</div><small>Gelijke tijden betekenen de hele dag. Bij een eindtijd na middernacht telt de startdag.</small><div class="fields">${field('from','Startdatum','date',r.from)}${field('to','Einddatum','date',r.to)}</div><small>Laat de datums leeg voor wekelijkse herhaling. Kies twee keer dezelfde datum voor één dag.</small><button>Moment opslaan</button>${edit?btn('Annuleren',4):''}</form>
+ <div class="stack"><div class="panel stack"><h2>Geplande momenten</h2>${list(s.rules).map(([id,x])=>`<div class="stack line"><h3>${esc(s.albums[x.album])} · ${esc(s.photos[x.photo]?.name||'Hele album')}</h3><p>${x.days.length===7?'Dagelijks':x.days.map(day=>weekdays[day-1]).join(', ')} · ${x.start===x.end?'Hele dag':x.start+' – '+x.end}<br>${x.from?'Vanaf '+x.from:''} ${x.to?'t/m '+x.to:''}</p><div class="row"><button class="soft" data-edit="${id}">Wijzigen</button>${del(id)}</div></div>`).join('')||'<p>Nog geen fotomomenten.</p>'}</div><form class="panel stack" id="seconds"><h2>Diavoorstelling</h2><p>De analoge klok blijft links zichtbaar. Rechts wisselen foto’s en de datum elkaar af. Overlappende momenten worden gecombineerd.</p>${field('seconds','Volgende foto na (seconden)','number',s.seconds,'min="5" max="3600" required')}<button>Tempo opslaan</button></form></div></div>`
+ const rp=$('#rp'),preview=$('#preview')
+ rp.onchange=()=>{preview.hidden=!rp.value;if(rp.value)preview.src='/api.php?do=photo&id='+rp.value}
+ $('#ra').onchange=()=>{
+ const items=list(s.photos).filter(([,p])=>p.album===$('#ra').value)
+ rp.innerHTML='<option value="">Hele album ('+items.length+')</option>'+items.map(([id,p],i)=>`<option value="${id}" ${r.photo===id?'selected':''}>${i+1}. ${esc(p.name)}</option>`).join('')
+ $('#rule button').disabled=!items.length;rp.onchange()}
+ $('#ra').onchange()
+}
+async function resize(file){
+ const img=new Image(),url=URL.createObjectURL(file)
+ try{
+ img.src=url;await img.decode()
+ const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight))
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale))
+ const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height)
+ for(const q of [.86,.7,.5]){
+  const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',q))
+  if(blob&&blob.size<1800000)return blob
+ }
+ throw Error('Bestand te groot')
+ }finally{URL.revokeObjectURL(url)}
+}
+async function refresh(){s=await api('state');render()}
+async function run(fn){
+ if(busy)return
+ busy=true
+ const el=document.activeElement
+ if(el?.tagName==='BUTTON')el.disabled=true
+ try{await fn()}catch(e){toast(e.message,true)}
+ finally{busy=false;if(el?.tagName==='BUTTON')el.disabled=false}
+}
+root.onsubmit=e=>{
+ e.preventDefault()
+ const form=e.target,id=form.id,f=new FormData(form),b=Object.fromEntries(f)
+ run(async()=>{
+  if(id==='upload'){
+   const files=[...$('#files').files],failed=[]
+   for(const [j,file] of files.entries()){
+    if(!$('#progress'))break
+    $('#progress').textContent=`Foto ${j+1} van ${files.length} wordt verwerkt…`
+    try{
+     const fd=new FormData();fd.set('album',album);fd.set('name',file.name.slice(0,60));fd.set('file',await resize(file),'foto.jpg')
+     await api('upload',fd)
+    }catch(err){failed.push(file.name+' ('+err.message+')')}
+   }
+   await refresh()
+   if(failed.length){$('#progress').className='notice';$('#progress').textContent='Niet toegevoegd: '+failed.join(', ')}
+   toast((files.length-failed.length)+' van '+files.length+' foto’s toegevoegd');return
+  }
+  if(id==='rule'){b.id=edit;b.days=f.getAll('days')}
+  if(id==='password'&&b.pass!==b.repeat)throw Error('De wachtwoorden verschillen.')
+  const r=await api(id,b)
+  if(id==='rule')edit=''
+  if(id==='album')album=r.id
+  if(id==='login')page=0
+  await refresh()
+  if(id!=='login')toast('Opgeslagen')
+ })
+}
+document.onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b||busy)return
+ const d=b.dataset
+ if(d.page!=null){edit='';render(Number(d.page));window.scrollTo(0,0);return}
+ if(d.edit){edit=d.edit;render();window.scrollTo(0,0);return}
+ if(b.id==='logout')return run(async()=>{await api('logout',{});login()})
+ if(b.id==='generate')return run(async()=>{$('#code').textContent=(await api('code',{})).code})
+ if(d.delete||b.id==='unpair'||b.id==='disconnect'){
+ const question=d.delete?s.albums[d.delete]?'Dit album met alle foto’s en fotomomenten verwijderen?':s.photos[d.delete]?'Deze foto en bijbehorende fotomomenten verwijderen?':'Dit fotomoment verwijderen?':b.id==='unpair'?'De gekoppelde tablet afmelden?':'Google Agenda loskoppelen?'
+ if(confirm(question))run(async()=>{
+ if(d.delete)await api('delete',{id:d.delete})
+ else if(b.id==='unpair')await api('unpair',{})
+ else await api('agenda',{url:''})
+ edit='';await refresh();toast('Wijziging opgeslagen')
+ })
+ }
+}
+refresh().catch(e=>{if(!$('#login')){login();toast(e.message,true)}})
+
