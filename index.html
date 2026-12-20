@@ -23,10 +23,10 @@ section{gap:2vh}
 body.dark{background:black}body.dark>*{visibility:hidden}
 section{position:relative}section div{max-width:100%}
 main{position:relative}
-#picture{position:absolute;right:1%;width:55%;height:100%;object-fit:contain;background:#050618}
+#picture{position:fixed;inset:0;z-index:2;width:100%;height:100%;object-fit:cover;object-position:center;background:#050618;pointer-events:none}
 #picture:not([hidden]){animation:show 16s infinite}
 @keyframes show{0%,55%{opacity:1}60%,95%{opacity:0}100%{opacity:1}}
-@media(max-aspect-ratio:1/1){#picture{width:98%;height:46%;bottom:0}}
+
 dialog{font:22px system-ui;border:0;border-radius:20px;padding:24px}
 dialog input,dialog button{font:inherit;padding:12px;max-width:75vw}
 dialog::backdrop{background:#000a}
