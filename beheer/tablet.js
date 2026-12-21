@@ -34,7 +34,7 @@ export function tablet(body,s,api,toast){
  if(t){
  el('unpair').hidden=false
  
- el('details').textContent=[{clock:'Klokpagina',night:'Nachtstand',background:'App op achtergrond',offline:'Lokale klok'}[t.screen],{auto:'Rooster',wake:'Altijd aan',dark:'Zwart'}[t.mode],t.battery+'% accu'+(t.charging?' (laadt op)':''),t.locked?'Aanraking geblokkeerd':'Aanraking vrij','Volume '+t.volume+'%','Licht '+t.brightness+'%',t.baby?'Babyfoonvenster open':''].filter(Boolean).join(' · ')
+ el('details').textContent=[{clock:'Klok',map:'Taxikaart',alert:'Aankomstwaarschuwing',taxi:'Afstand',photo:'Foto',message:'Klok met bericht',night:'Nachtstand',background:'App op achtergrond',offline:'Lokale klok'}[t.screen],{auto:'Rooster',wake:'Altijd aan',dark:'Zwart'}[t.mode],t.battery+'% accu'+(t.charging?' (laadt op)':''),t.locked?'Aanraking geblokkeerd':'Aanraking vrij','Volume '+t.volume+'%','Licht '+t.brightness+'%',t.baby?'Babyfoonvenster open':''].filter(Boolean).join(' · ')
  if(!init){body.querySelectorAll('[data-setting]').forEach(x=>x.value=t[x.dataset.setting]);init=true}
  }else el('details').textContent=''
  }catch(e){if(!done)el('connection').textContent=e.message}
