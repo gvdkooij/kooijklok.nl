@@ -106,6 +106,7 @@ if($action==='agent'){
  if(!hash_equals($a['agent'],digest($b['key']??'')))fail('Geen toegang.',403);
  touch(DIR.'agent-seen');out($s['night']);
 }
+if(str_starts_with($action,'tablet-'))require __DIR__.'/tablet-api.php';
 // The clock feed belongs only to the paired display. Admin sessions manage albums separately.
 if($action==='view'&&!$device)fail('Alleen beschikbaar op de gekoppelde tablet.',401);
 if(!$admin&&!$device)fail('Log in om verder te gaan.',401);
@@ -143,10 +144,15 @@ if($action==='view'||$action==='state'){
  if($action==='state'&&!$admin)fail('Log in om verder te gaan.',401);
  $s['agenda']=(bool)$s['agenda'];$s['paired']=isset($a['device']);$s['device']=$device;
  $s['agentSeen']=is_file(DIR.'agent-seen')?filemtime(DIR.'agent-seen'):0;
+ if($action==='view'&&str_contains($_SERVER['HTTP_USER_AGENT']??'','KooijklokApp/'))$s['night']['on']=false;
  if($action==='state')$s['user']=$a['user'];
  out($s);
 }
-if(!$admin)fail('Alleen voor beheer.',403);
+$sender=!$admin&&$device&&in_array($action,['signal','signals'],true);
+if($sender){
+ $session='tablet-'.$a['device'];
+ if($action==='signal'&&!in_array($b['op']??'',['open','pulse','offer','close'],true))fail('Alleen zenden.',403);
+}elseif(!$admin)fail('Alleen voor beheer.',403);
 switch($action){
  case 'taxi-save':
   $config=taxiValidate($b);
@@ -208,11 +214,11 @@ switch($action){
   $a['user']=$user;$a['hash']=password_hash($b['pass'],PASSWORD_DEFAULT);$a['sessions']=[];login();
  case 'pair':
   if(($b['confirm']??'')!=='replace-device')fail('Bevestig de koppeling.');
-  $key=token();$a['device']=digest($key);
+  unset($a['pending']);$key=token();$a['device']=digest($key);
   unset($a['pair'],$a['until'],$a['sessions'][$session]);
   savej('account.json',$a);
   cookieK('klok',$key,$now+31536000);cookieK('beheer','',1);out(['ok'=>true]);
- case 'unpair':unset($a['device'],$a['pair'],$a['until']);savej('account.json',$a);out();
+ case 'unpair':unset($a['pending'],$a['device'],$a['pair'],$a['until']);savej('account.json',$a);out();
  case 'night':
   $start=hm($b['start']);$end=hm($b['end']);
   if($start===$end)fail('Kies twee verschillende tijden.');
@@ -254,7 +260,7 @@ switch($action){
  case 'signals':case 'signal':
   $v=getj('live.json');
   if(($v['expires']??0)<$now){$v=[];@unlink(DIR.'live.json');}
-  if($action==='signals'){unset($v['host'],$v['guest']);out($v);}
+  if($action==='signals'){if($sender&&($v['host']??'')!==$session)fail('Geen eigen sessie.',403);unset($v['host'],$v['guest']);out($v);}
   $op=$b['op'];$id=$b['id']??'';
   if($op==='open'){$v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+28800];}
   elseif(!$v||$id!==$v['id'])fail('Sessie afgelopen.',409);

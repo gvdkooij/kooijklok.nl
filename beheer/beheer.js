@@ -1,6 +1,7 @@
+import {tablet} from './tablet.js'
 import {diagnostic,panels} from './diagnose.js?v=3'
 import {events,eventLabel} from '../display.js'
-import {monitor} from './live.js'
+import {monitor} from './live.js?v=2'
 const $=q=>document.querySelector(q), root=$('#root'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const list=o=>Object.entries(o||{}),count=o=>list(o).length
 const names=['Overzicht','Scherm','Agenda','Albums','Planning','Babyfoon','Tablet','Account']
@@ -11,7 +12,7 @@ const btn=(txt,page,cl='soft')=>`<button type="button" class="${cl}" data-page="
 const field=(name,title,type='text',value='',opts='')=>`<label>${title}<input type="${type}" name="${name}" value="${esc(value)}" ${opts}></label>`
 const del=(id,label='Verwijderen')=>`<button class="danger" type="button" data-delete="${id}">${label}</button>`
 const albumOpts=id=>list(s.albums).map(([k,v])=>`<option value="${k}" ${k===id?'selected':''}>${esc(v)}</option>`).join('')
-let s,page=location.hash==='#owntracks'?8:0,album='',edit='',busy=false,stop=()=>{},timer
+let s,page=location.hash==='#owntracks'?8:location.hash==='#tablet'?6:0,album='',edit='',busy=false,stop=()=>{},timer
 function toast(t,err=false){const el=$('#toast');el.textContent=t;el.className=err?'err':'';el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,err?7000:3300)}
 async function api(action,data){
  const upload=data instanceof FormData
@@ -46,7 +47,7 @@ function render(i=page){
  $('#hour').setAttribute('transform','rotate('+(h*30+m/2)+' 100 100)');$('#min').setAttribute('transform','rotate('+m*6+' 100 100)')}
  tick();const t=setInterval(tick,10000);stop=()=>clearInterval(t)
  }
- if(i===1)body.innerHTML=`<div class="grid"><form id="night" class="panel stack"><h2>Nachtstand</h2><label class="row"><input type="checkbox" name="on" ${n.on?'checked':''}>Iedere nacht uitschakelen</label><div class="fields">${field('start','Scherm uit','time',n.start,'required')}${field('end','Scherm aan','time',n.end,'required')}</div><small>Nederlandse tijd. Het rooster geldt ook in het weekend.</small><div>${pill(agent,'Schermschakelaar online','Geen recente verbinding')}</div>${agent?'':'<p class="notice">Zonder de Android-helper wordt alleen de pagina zwart. Start na een herstart ‘Klok vastzetten’ via de Mac.</p>'}<button>Rooster opslaan</button></form><form id="message" class="panel stack"><h2>Bericht op de klok</h2><label>Tekst in de blauwe balk<textarea rows="4" name="message" maxlength="180" placeholder="Ik kom vanmiddag langs">${esc(s.message)}</textarea></label><p>Laat dit veld leeg om het bericht te verbergen. Afspraken blijven zichtbaar.</p><button>Bericht opslaan</button></form></div>`
+ if(i===1)body.innerHTML=`<div class="grid"><form id="night" class="panel stack"><h2>Nachtstand</h2><label class="row"><input type="checkbox" name="on" ${n.on?'checked':''}>Iedere nacht dimmen</label><div class="fields">${field('start','Scherm uit','time',n.start,'required')}${field('end','Scherm aan','time',n.end,'required')}</div><small>Nederlandse tijd. Het rooster geldt ook in het weekend.</small><p>De app toont zwart op minimale helderheid. Kies bij Tablet voor Rooster volgen.</p><button>Rooster opslaan</button></form><form id="message" class="panel stack"><h2>Bericht op de klok</h2><label>Tekst in de blauwe balk<textarea rows="4" name="message" maxlength="180" placeholder="Ik kom vanmiddag langs">${esc(s.message)}</textarea></label><p>Laat dit veld leeg om het bericht te verbergen. Afspraken blijven zichtbaar.</p><button>Bericht opslaan</button></form></div>`
  if(i===2){
  body.innerHTML=`<div class="grid"><form id="agenda" class="panel stack"><div class="row wide"><h2>Agenda koppelen</h2>${pill(s.agenda,'Gekoppeld','Niet gekoppeld')}</div><p>Open op een computer <a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noreferrer">Google Agenda</a>. Kies je agenda en ga naar <b>Agenda integreren</b>. Kopieer het geheime adres in iCal-indeling.</p>${field('url','Geheim iCal-adres','password','','autocomplete="off" required placeholder="https://calendar.google.com/…"')}<small>Dit adres geeft leestoegang tot de hele agenda. Gebruik bij voorkeur een aparte agenda voor deze klok. Deel het adres niet in de chat.</small><button>${s.agenda?'Agenda vervangen':'Agenda koppelen'}</button>${s.agenda?'<button type="button" id="disconnect" class="danger">Loskoppelen</button>':''}</form><div class="panel stack"><h2>Komende zeven dagen</h2><div id="events" class="stack">${s.agenda?'Afspraken ophalen…':'Koppel een agenda om de afspraken hier te bekijken.'}</div><small>De klok controleert ongeveer elke vijf minuten op wijzigingen. Alleen de eerstvolgende of lopende afspraak van vandaag staat op de klok.</small></div></div>`
  const target=$('#events')
@@ -61,7 +62,7 @@ function render(i=page){
  if(i===8)stop=ownTracks(body)
  if(i===4)planning(body)
  if(i===5)stop=monitor(body,api,toast)
- if(i===6)body.innerHTML=`<div class="grid"><div class="panel stack"><h2>Klok verbinden</h2><div>${pill(s.paired,'Eén tablet gekoppeld','Geen tablet gekoppeld')}</div><p>Open https://kooijklok.nl/beheer/ in Fully op de tablet die de klok moet tonen. Log daar in en koppel die browser. Daarna word je daar automatisch uitgelogd uit Beheer.</p><p>Alleen de gekoppelde browser ziet de klok. Een nieuwe koppeling vervangt de vorige.</p>${s.device?'<a class="button" href="/">Klok bekijken</a>':'<button id="generate">Deze browser als klok koppelen</button>'}${s.paired?'<button class="danger" id="unpair">Tablet loskoppelen</button>':''}</div><div class="panel stack"><h2>Android-scherm</h2><div>${pill(agent,'Schakelaar online','Schakelaar offline')}</div><p>De schermschakelaar regelt de fysieke slaapstand op de A10. De browserkoppeling geeft alleen toegang tot de inhoud.</p><p>Na een herstart start je de aanraakblokkering en schermschakelaar opnieuw met ‘Klok vastzetten’ op de Mac.</p></div></div>`
+ if(i===6)stop=tablet(body,s,api,toast)
  if(i===7)body.innerHTML=`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
 }
 
@@ -124,7 +125,7 @@ root.onsubmit=e=>{
   const r=await api(id,b)
   if(id==='rule')edit=''
   if(id==='album')album=r.id
-  if(id==='login')page=location.hash==='#owntracks'?8:0
+  if(id==='login')page=location.hash==='#owntracks'?8:location.hash==='#tablet'?6:0
   await refresh()
   if(id!=='login')toast('Opgeslagen')
  })
@@ -133,11 +134,11 @@ document.onclick=e=>{
  const b=e.target.closest('button')
  if(!b||busy)return
  const d=b.dataset
- if(d.page!=null){edit='';history.replaceState(null,'',d.page==='8'?'#owntracks':location.pathname);render(Number(d.page));window.scrollTo(0,0);return}
+ if(d.page!=null){edit='';history.replaceState(null,'',d.page==='8'?'#owntracks':d.page==='6'?'#tablet':location.pathname);render(Number(d.page));window.scrollTo(0,0);return}
  if(d.edit){edit=d.edit;render();window.scrollTo(0,0);return}
  if(b.id==='logout')return run(async()=>{await api('logout',{});login()})
  if(b.id==='generate'){
- if(confirm('Wil je alleen DEZE browser als klok gebruiken? De huidige tablet verliest toegang. Doe dit uitsluitend in Fully op de bedoelde tablet.'))run(async()=>{await api('pair',{confirm:'replace-device'});location.replace('/')})
+ if(confirm('Wil je alleen DEZE browser als klok gebruiken? De huidige tablet verliest toegang. Doe dit uitsluitend in de browser van de bedoelde tablet.'))run(async()=>{await api('pair',{confirm:'replace-device'});location.replace('/')})
  return
  }
  if(d.delete||b.id==='unpair'||b.id==='disconnect'){
