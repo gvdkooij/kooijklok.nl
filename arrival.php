@@ -1,35 +1,60 @@
 <?php
 declare(strict_types=1);
 if(!defined('DIR')){http_response_code(404);exit;}
-function arrivalState(int $now,array $account,array $log):array{
+function arrivalState(int $now,array $account,array $log,bool $departure=false):array{
  $time=new DateTimeImmutable('@'.$now);
  $time=$time->setTimezone(new DateTimeZone('Europe/Amsterdam'));
- $day=in_array((int)$time->format('N'),[1,3,5],true);
- $start=$time->setTime(13,0)->getTimestamp();
- $end=$time->setTime(18,0)->getTimestamp();
- if(!$day||$now<$start||$now>=$end){
-  return ['mode'=>'off','next'=>$day&&$now<$start?min(60,$start-$now):60];
+ $config=taxiConfig();
+ if(!$config['enabled'])return ['mode'=>'off','next'=>60];
+ $threshold=$config['metres'];
+ $begin=$now;$end=0;$next=60;$dayKey=null;
+ // Include yesterday's windows when a trip runs past midnight.
+ foreach([-1,0] as $shift){
+  $date=$shift?$time->modify('-1 day'):$time;
+  foreach($config['windows'] as $window){
+   if(!in_array((int)$date->format('N'),$window['days'],true))continue;
+   $until=$window['end']<$window['start']?$date->modify('+1 day'):$date;
+   $start=$date->setTime(...array_map('intval',explode(':',$window['start'])))->getTimestamp();
+   $finish=$until->setTime(...array_map('intval',explode(':',$window['end'])))->getTimestamp();
+   if($now<$start)$next=min($next,$start-$now);
+   elseif($now<$finish){
+    $begin=min($begin,$start);$end=max($end,$finish);
+    $dayKey??=$date->format('Ymd');
+   }
+  }
  }
+ if(!$end)return ['mode'=>'off','next'=>$next];
  $fix=$log['fix']??[];
  $metres=$fix['distance']??null;
  $stamp=$fix['ts']??0;
- $left=min($end-$now,$stamp+120-$now);
- if(empty($account['owntracks']['connected'])||!is_numeric($metres)||$metres<0||$left<=0||$stamp>$now+30){
+ $received=$fix['received']??0;
+ $left=min($end-$now,min($stamp,$received)+120-$now);
+ if(empty($account['owntracks']['connected'])||$left<=0||$stamp>$now||$received>$now){
   return ['mode'=>'off','next'=>3];
  }
- $close=$metres<100;
- $label=$metres>=1000?number_format($metres/1000,1,',','.').' km':($close?min(99,(int)round($metres)):(int)round($metres)).' m';
+ $close=is_numeric($metres)&&$metres>=0&&$metres<$threshold;
+ $leftAt=$log['left']??0;
+ $trip=$departure&&!$close&&$leftAt>=$begin&&$leftAt<=$now;
+ $extra=$trip?['trip'=>true,'map'=>$log['map']??null]:[];
+ if($trip&&$now-$leftAt<45){
+  return $extra+['mode'=>'departure','label'=>is_numeric($metres)?($metres>=1000?number_format($metres/1000,1,',','.').' km':round($metres).' m'):'Onderweg',
+   'ttl'=>min($left,45+$leftAt-$now),'next'=>3,'event'=>'left-'.$leftAt,'sound'=>'/api.php?do=arrival-sound&departure=1'];
+ }
+ if(!is_numeric($metres)||$metres<0)return ['mode'=>'off','next'=>3];
+ $label=$metres>=1000&&abs($metres-$threshold)>50
+  ?number_format($metres/1000,1,',','.').' km'
+  :($close?min($threshold-1,(int)round($metres)):(int)round($metres)).' m';
  $result=['mode'=>$close?'arrival':'distance','label'=>$label,'ttl'=>$left,'next'=>min(3,$left)];
  if($close){
   $result['sound']='/api.php?do=arrival-sound';
-  $result['event']=$time->format('Ymd').'-'.($log['arrivalId']??'first');
+  $result['event']=$dayKey.'-'.($log['arrivalId']??'first');
  }
- return $result;
+ return $extra+$result;
 }
-function sendArrivalSound():never{
+function sendArrivalSound(bool $departure=false):never{
  // A moderate two-note doorbell, repeated once. WAV, mono PCM16.
  $rate=22050;$pcm='';
- foreach([659.25,880.0,0,659.25,880.0] as $freq){
+ foreach(($departure?[880.0,659.25]:[659.25,880.0,0,659.25,880.0]) as $freq){
   $duration=$freq===0?0.34:($freq===880.0?0.58:0.38);
   $n=(int)($duration*$rate);
   for($i=0;$i<$n;$i++){

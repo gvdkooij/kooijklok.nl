@@ -1,4 +1,4 @@
-import {diagnostic,panels} from './diagnose.js?v=2'
+import {diagnostic,panels} from './diagnose.js?v=3'
 import {events,eventLabel} from '../display.js'
 import {monitor} from './live.js'
 const $=q=>document.querySelector(q), root=$('#root'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -183,7 +183,7 @@ function ownTracks(body){
    <li>Ga terug naar deze pagina. Binnen enkele seconden verschijnt <b>Gekoppeld</b>. Je bent klaar. Laat de app voor nu op <b>Handmatig</b> staan.</li>
   </ol>
   <details><summary>Geen verbinding?</summary><p>Controleer internet, de volledige URL en de referenties. Bij fout 401 klopt het appwachtwoord niet of is de aanmeldtijd verstreken. Annuleer zo nodig de koppeling, start opnieuw en vervang het wachtwoord in OwnTracks. Controleer bij fout 400 of je HTTP gebruikt en geen extra berichtversleuteling hebt ingesteld. Laat HTTPS aan.</p></details>
-  <p class="line">OwnTracks kan bij het verbinden al een locatie meesturen. Kooijklok bewaart je gekozen doel, de laatste afstand met meetgegevens en het logboek. De gps-coördinaten van de telefoon worden na het berekenen van de afstand weggegooid.</p>
+  <p class="line">OwnTracks kan bij het verbinden al een locatie meesturen. Kooijklok bewaart je gekozen doel, de laatste afstand met meetgegevens en het logboek. Tijdens de rit bewaart de server alleen het laatste kaartpunt voor de gekoppelde klok. De klok vraagt kaarttegels van de omgeving op bij PDOK. Er wordt geen route bewaard.</p>
   <small>Gebruik dit alleen met passende toestemming. Loskoppelen blokkeert de toegang tot Kooijklok. Zet ook de verbinding in de app uit om verzending te stoppen.</small></div></details></div>`
   for(const button of body.querySelectorAll('[data-copy]'))button.onclick=async()=>{
    const input=document.getElementById(button.dataset.copy)

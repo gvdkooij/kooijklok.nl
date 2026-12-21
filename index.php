@@ -49,10 +49,19 @@ main{position:relative}
 #arrival:not([hidden]){position:fixed;inset:auto 0 0;z-index:5;display:flex;align-items:center;justify-content:center;gap:3vw;padding:1.6vh 2vw;background:#073f62;color:white;font-size:min(5.5vw,9vh);font-variant-numeric:tabular-nums}
 #arrivalValue{font-weight:750}
 #arrival.near:not([hidden]){inset:0;flex-direction:column;background:#960f1d;animation:taxiPulse 3s ease-in-out infinite;font-size:min(8vw,13vh)}
-.near #arrivalValue{font-size:min(36vw,47vh);line-height:1;letter-spacing:-.04em}
+.near #arrivalValue{font-size:min(24vw,42vh);line-height:1;letter-spacing:-.04em}
 #soundHint{font-size:min(4vw,6vh)}
 @keyframes taxiPulse{0%,100%{background:#84111e}50%{background:#df1520}}
 @media(prefers-reduced-motion:reduce){#arrival.near:not([hidden]){animation:none}}
+
+#arrival.trip:not([hidden]){inset:0;display:grid;grid-template-columns:55% 45%;grid-template-rows:1fr 1fr;gap:0;padding:0;text-align:center}
+.trip #arrivalTitle{align-self:end;font-size:min(4vw,7vh);padding:2vw}
+.trip #arrivalValue{align-self:start;font-size:min(11vw,19vh);letter-spacing:-.05em;white-space:nowrap}
+.trip #soundHint{position:absolute;bottom:2vh;right:2vw}
+#tripMap{position:relative;grid-area:1/1/3/2;height:100%;overflow:hidden;background:#dbe4e8;color:#234}
+#tripMap img{position:absolute;width:256px;height:256px;max-width:none}
+#tripMap small{position:absolute;bottom:0;left:0;padding:4px;background:white;font-size:14px}
+#tripMap:after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:3vw;height:3vw;background:#0060df;border:5px solid white;box-shadow:0 2px 9px #345;border-radius:50%}
 </style>
 <header hidden aria-live="polite"></header>
 <main>
@@ -65,9 +74,9 @@ main{position:relative}
 <section><div id="day"></div><div id="period"></div><div id="date"></div></section>
 <img id="picture" alt="" hidden>
 </main>
-<aside id="arrival" hidden><span id="arrivalTitle"></span><strong id="arrivalValue"></strong><small id="soundHint" hidden>Geluid niet beschikbaar</small></aside>
+<aside id="arrival" hidden><div id="tripMap" hidden></div><span id="arrivalTitle"></span><strong id="arrivalValue"></strong><small id="soundHint" hidden>Geluid niet beschikbaar</small></aside>
 <audio id="arrivalSound" preload="none"></audio>
-<script type="module" src="/arrival.js?v=1"></script>
+<script type="module" src="/arrival.js?v=2"></script>
 
 <script>
 const $=s=>document.querySelector(s)

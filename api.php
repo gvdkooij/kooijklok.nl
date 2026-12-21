@@ -58,7 +58,7 @@ if($receiver){
   header('WWW-Authenticate: Basic realm="OwnTracks"');
   fail('Ongeldige koppeling.',401);
  }
- // Persist only timing, diagnostic codes and the latest derived distance.
+ // Keep only the latest map point during a confirmed trip.
  $packet=json_decode(file_get_contents('php://input'),true,32);
  if(!is_string($packet['_type']??null)||!trim($packet['_type'])){otRecord('invalid',400);fail('Geen OwnTracks-bericht.');}
  if($packet['_type']==='location'){
@@ -112,11 +112,15 @@ if(!$admin&&!$device)fail('Log in om verder te gaan.',401);
 if($action==='arrival'||$action==='arrival-sound'){
  if(!$device)fail('Alleen voor de gekoppelde klok.',403);
  require __DIR__.'/arrival.php';
- $alert=arrivalState($now,$a,getj('ot-log.json'));
+ $d=getj('ot-log.json');
+ $alert=arrivalState($now,$a,$d,isset($_GET['departure']));
+ if(isset($d['map'])&&in_array($alert['mode'],['off','arrival'],true)){
+  unset($d['map']);savej('ot-log.json',$d);
+ }
  flock($lock,LOCK_UN);
  if($action==='arrival')out($alert);
- if($alert['mode']!=='arrival')fail('Geen actuele aankomst.',404);
- sendArrivalSound();
+ if(!in_array($alert['mode'],['arrival','departure'],true))fail('Geen actuele aankomst.',404);
+ sendArrivalSound($alert['mode']==='departure');
 }
 if($action==='photo'){
  $id=$_GET['id']??'';
@@ -144,10 +148,32 @@ if($action==='view'||$action==='state'){
 }
 if(!$admin)fail('Alleen voor beheer.',403);
 switch($action){
+ case 'taxi-save':
+  $config=taxiValidate($b);
+  $d=getj('ot-log.json');
+  $distance=$d['fix']['distance']??null;
+  if(is_numeric($distance)){
+   if($distance>=$config['metres']+20)unset($d['arrivalId']);
+   if($distance<$config['metres'])$d['arrivalId']??=bin2hex(random_bytes(8));
+   savej('ot-log.json',$d);
+  }
+  savej('taxi.json',$config);
+  out(['taxi'=>$config]);
  case 'own-find':
   $q=label($b['q']??'',180);
   flock($lock,LOCK_UN);
   out(['results'=>otLookup($q)]);
+ case 'care-save':
+  $care=[];
+  if(empty($b['clear'])){
+   $radius=$b['radius']??null;
+   if(!is_int($radius)||$radius<30||$radius>5000||!otValid($b['lat']??null,$b['lon']??null))fail('Kies een adres en een straal van 30 tot 5000 meter.');
+   $care=['label'=>label($b['label']??'',240),'lat'=>(float)$b['lat'],'lon'=>(float)$b['lon'],'radius'=>$radius];
+  }
+  $d=getj('ot-log.json');
+  unset($d['inside'],$d['outside'],$d['left'],$d['map']);
+  savej('ot-log.json',$d);savej('care.json',$care);
+  out(['care'=>$care]);
  case 'own-target':
   if(!empty($b['clear']))$target=[];
   else{
@@ -155,7 +181,7 @@ switch($action){
    if(!otValid($lat,$lon))fail('Controleer beide coördinaten.');
    $target=['label'=>label($b['label']??'Gps-punt',240),'lat'=>(float)$lat,'lon'=>(float)$lon];
   }
-  $d=getj('ot-log.json');unset($d['fix'],$d['arrivalId']);savej('ot-log.json',$d);
+  $d=getj('ot-log.json');unset($d['fix'],$d['arrivalId'],$d['map'],$d['left']);savej('ot-log.json',$d);
   savej('ot-target.json',$target);out(['ok'=>true]);
  case 'own-clear':
   savej('ot-log.json',[]);out(['ok'=>true]);
@@ -164,7 +190,7 @@ switch($action){
   if($link&&!$link['connected']&&$link['until']<=$now){
    unset($a['owntracks']);savej('account.json',$a);$link=null;
   }
-  out(['log'=>getj('ot-log.json'),'target'=>getj('ot-target.json'),'now'=>$now,'status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
+  out(['care'=>getj('care.json'),'taxi'=>taxiConfig(),'log'=>array_diff_key(getj('ot-log.json'),['map'=>true]),'target'=>getj('ot-target.json'),'now'=>$now,'status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
  case 'own-start':
   if(isset($a['owntracks'])&&($a['owntracks']['connected']||$a['owntracks']['until']>$now))fail('Verbreek eerst de bestaande koppeling.',409);
   $secret=rtrim(strtr(base64_encode(random_bytes(18)),'+/','-_'),'=');

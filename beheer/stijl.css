@@ -85,3 +85,4 @@ nav button{padding-inline:10px}
 #matches button{overflow-wrap:anywhere;white-space:normal}
 #fix{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));font-size:15px}
 #own .notice{font-size:15px}
+#slots:has(> :only-child) button{display:none}#taxi input[type=time]{min-width:0;width:100%}#taxi .days label:has(:checked){background:#d6ede5;color:#114d42}
