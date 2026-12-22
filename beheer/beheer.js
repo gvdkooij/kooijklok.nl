@@ -1,3 +1,4 @@
+import {ridePanel} from './rides.js'
 import {tablet} from './tablet.js?v=2'
 import {diagnostic,panels} from './diagnose.js?v=3'
 import {events,eventLabel} from '../display.js'
@@ -219,7 +220,7 @@ function ownTracks(body){
   ${data.secret?entry('ownpass','Appwachtwoord',data.secret)+'<small>Dit wachtwoord is alleen nu zichtbaar. Deel het uitsluitend met het bedoelde toestel.</small>':'<p class="notice">Het appwachtwoord wordt maar één keer getoond. Annuleer en begin opnieuw als je het kwijt bent.</p>'}
   `:'<p>Maak aparte inloggegevens voor de OwnTracks-app. Je hebt daarna 15 minuten om de eerste verbinding te maken.</p>'}
   ${on||pending?`<button type="button" id="ownstop" class="danger">${on?'OwnTracks loskoppelen':'Koppeling annuleren'}</button>`:'<button type="button" id="ownstart">Koppeling starten</button>'}
-  </div><div class="grid">${panels}</div><details class="panel" ${on?'':'open'}><summary>Zo stel je de telefoon in</summary><div class="stack">
+  </div><section id="rides" class="panel stack"></section><div class="grid">${panels}</div><details class="panel" ${on?'':'open'}><summary>Zo stel je de telefoon in</summary><div class="stack">
   <p>Gebruik de Android-telefoon die je wilt koppelen. Houd deze beheerpagina open, eventueel op je laptop. Heb je al een verbinding in OwnTracks? Bewaar de bestaande instellingen voordat je ze wijzigt.</p>
   <ol>
    <li>Installeer <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noreferrer">OwnTracks via Google Play</a>. Open de app en doorloop de introductie.</li>
@@ -234,7 +235,7 @@ function ownTracks(body){
    <li>Ga terug naar deze pagina. Binnen enkele seconden verschijnt <b>Gekoppeld</b>. Je bent klaar. Laat de app voor nu op <b>Handmatig</b> staan.</li>
   </ol>
   <details><summary>Geen verbinding?</summary><p>Controleer internet, de volledige URL en de referenties. Bij fout 401 klopt het appwachtwoord niet of is de aanmeldtijd verstreken. Annuleer zo nodig de koppeling, start opnieuw en vervang het wachtwoord in OwnTracks. Controleer bij fout 400 of je HTTP gebruikt en geen extra berichtversleuteling hebt ingesteld. Laat HTTPS aan.</p></details>
-  <p class="line">OwnTracks kan bij het verbinden al een locatie meesturen. Kooijklok bewaart je gekozen doel, de laatste afstand met meetgegevens en het logboek. Tijdens de rit bewaart de server alleen het laatste kaartpunt voor de gekoppelde klok. De klok vraagt kaarttegels van de omgeving op bij PDOK. Er wordt geen route bewaard.</p>
+  <p class="line">OwnTracks kan bij het verbinden al een locatie meesturen. Kooijklok bewaart je gekozen doel, de laatste afstand met meetgegevens en het logboek. Tijdens de rit bewaart de server alleen het laatste kaartpunt voor de gekoppelde klok. De klok vraagt kaarttegels van de omgeving op bij PDOK. Als ritregistratie aanstaat, bewaart de server daarnaast de terugritten tot je ze zelf wist.</p>
   <small>Gebruik dit alleen met passende toestemming. Loskoppelen blokkeert de toegang tot Kooijklok. Zet ook de verbinding in de app uit om verzending te stoppen.</small></div></details></div>`
   for(const button of body.querySelectorAll('[data-copy]'))button.onclick=async()=>{
    const input=document.getElementById(button.dataset.copy)
@@ -242,13 +243,15 @@ function ownTracks(body){
    catch{input.select();toast('Kopieer de geselecteerde tekst handmatig.')}
   }
   if(!pending&&!on)$('#ownstart').onclick=()=>run(async()=>{
-   const res=await api('own-start',{});if(!ended){clearTimeout(timeout);draw({...data,...res,log:{}})}
+   const res=await api('own-start',{});if(!ended){clearTimeout(timeout);draw({...data,...res,rides:{...data.rides,enabled:false},log:{}})}
   })
   else $('#ownstop').onclick=()=>run(async()=>{
    if(!confirm('Appwachtwoord intrekken? De telefoon kan daarna geen berichten meer afleveren.'))return
-   const res=await api('own-stop',{});version++;clearTimeout(timeout);draw({...data,...res,log:{}})
+   const res=await api('own-stop',{});version++;clearTimeout(timeout);draw({...data,...res,rides:{...data.rides,enabled:false},log:{}})
   })
   {
+   const updateRides=ridePanel($('#rides'),api,toast)
+   updateRides(data.rides)
    const diag=diagnostic(body,api,run,toast)
    const current=++version
    diag.update(data)
@@ -259,7 +262,7 @@ function ownTracks(body){
      const res=await api('own-status',{})
      if(ended||version!==current)return
      if(res.status!==data.status||(pending&&res.until!==data.until)){draw(res);if(res.status==='off')toast('De koppelcode is verlopen of ingetrokken.');return}
-     if(revision===diag.revision())diag.update(res)
+     if(revision===diag.revision()){diag.update(res);updateRides(res.rides)}
     }catch{if(ended||version!==current)return;$('#otcheck').textContent='Verbinding controleren mislukt. Nieuwe poging volgt.'}
     timeout=setTimeout(poll,5000)
    }

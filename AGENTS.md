@@ -83,6 +83,14 @@ Vanaf appversie 1.1 toont **Beheer → Tablet** een afbeelding van het klokvenst
 
 De server bewaart alleen het laatste beeld in de afgeschermde tabletstatus in `klok-prive/tablet.json`. Neem dit tijdelijke bestand niet mee in back-ups. Het beeld wordt na 12 seconden niet meer getoond en bij een volgende statusupdate zonder kijker verwijderd. Houd de koppeling actief bij een app-update.
 
+### Terugritten van de dagopvang
+
+**Beheer → OwnTracks → Terugritten** toont registratie, ritten en meetgaten. Het gaat alleen om gegevensverzameling voor een latere aankomstschatting. Een tabletupdate wijzigt dit niet. Laat de keuze van de beheerder intact. Nieuwe koppelingen beginnen zonder registratie. Alleen met passende toestemming activeren.
+
+De server gebruikt de ingestelde taxitijdvakken in Europe/Amsterdam. Binnen dat venster vervangt hij het tijdelijke vertrekpunt door de laatste meting binnen de opvang. Na twee metingen ruim buiten de opvang met minstens vijf seconden verschil bewaart hij die punten en de volgende unieke, oplopende OwnTracks-metingen jonger dan twee minuten. Binnen 40 meter van het doel met gemelde nauwkeurigheid tot 60 meter of onbekende nauwkeurigheid eindigt de rit. De taxibel heeft een eigen afstand. Terugkeer, einde van een tijdvak, een onderbreking langer dan 15 minuten of gewijzigde instellingen kunnen een rit onvolledig maken. Gebruik voor toekomstige analyses uitsluitend geschikte ritten met status home en controleer de meetgaten. Interpoleer nooit ongemerkt.
+
+De bestanden rides-state.json, rides-index.json en ride-*.json blijven uitsluitend onder klok-prive en horen nooit in Git, openbare logs of screenshots. Per punt staan GPS-tijd en ontvangsttijd in Unix-seconden, coördinaten, nauwkeurigheid en afstand tot het doel. Alleen de beheerder krijgt ritoverzichten. De registratie kan worden gepauzeerd. Loskoppelen stopt registratie. Bestaande ritten blijven bewaard tot de beheerder ze afzonderlijk wist. Houd ook back-ups privé.
+
 ## 5. Website en automatische publicatie
 
 De openbare repository **gvdkooij/kooijklok.nl** is de bron. Wijzig `index.php` voor de opmaak. De klok gebruikt de lokale tijd van de tablet. De dagdelen beginnen om 00.00, 06.00, 12.00 en 18.00 uur. De gekoppelde tablet leest het bericht via de afgeschermde API. Gebruik Beheer → Scherm voor wijzigingen. Houd bericht.json leeg voor oude clients.
