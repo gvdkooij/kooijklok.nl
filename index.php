@@ -111,5 +111,5 @@ function tick(){
 tick()
 document.addEventListener('visibilitychange',tick)
 </script>
-<script type="module" src="/clock.js?v=private1"></script>
+<script type="module" src="/clock.js?v=private2"></script>
 </html>

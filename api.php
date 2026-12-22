@@ -130,18 +130,21 @@ if($action==='photo'){
  header('Content-Type: image/jpeg');fpassthru($fp);exit;
 }
 if($action==='calendar'){
+ if($post&&!$admin)fail('Alleen voor beheer.',403);
+ if($post)rate('calendar-refresh',30);
  if(!$s['agenda'])out(['ics'=>'']);
  $cache='agenda-'.digest($s['agenda']);
  $old=is_file(DIR.$cache)?filemtime(DIR.$cache):0;
- if($old>$now-300)out(['ics'=>file_get_contents(DIR.$cache)]);
+ if(!$post&&$old>$now-300)out(['ics'=>file_get_contents(DIR.$cache),'synced'=>$old]);
  flock($lock,LOCK_UN);$ics=google($s['agenda']);
  flock($lock,LOCK_EX);
  if(getj('state.json')['agenda']!==$s['agenda'])out(['ics'=>'']);
  if(!$ics)fail('Google Agenda is nu niet bereikbaar.',502);
- putfile($cache,$ics);out(['ics'=>$ics]);
+ putfile($cache,$ics);clearstatcache(true,DIR.$cache);out(['ics'=>$ics,'synced'=>filemtime(DIR.$cache)]);
 }
 if($action==='view'||$action==='state'){
  if($action==='state'&&!$admin)fail('Log in om verder te gaan.',401);
+ if($action==='view')$s['agendaSync']=$s['agenda']?(@filemtime(DIR.'agenda-'.digest($s['agenda']))?:0):0;
  $s['agenda']=(bool)$s['agenda'];$s['paired']=isset($a['device']);$s['device']=$device;
  $s['agentSeen']=is_file(DIR.'agent-seen')?filemtime(DIR.'agent-seen'):0;
  if($action==='view'&&str_contains($_SERVER['HTTP_USER_AGENT']??'','KooijklokApp/'))$s['night']['on']=false;

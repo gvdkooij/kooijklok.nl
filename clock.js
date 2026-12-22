@@ -1,6 +1,6 @@
 import {photo,events,eventLabel} from './display.js'
 const el=x=>document.querySelector(x)
-let s,agenda=[],nextRead=0,shown='',lastOK=0,loading=false
+let s,agenda=[],synced=0,nextRead=0,shown='',lastOK=0,loading=false
 function render(){
  const d=new Date(),t=d.toTimeString().slice(0,5),n=s?.night
  const dark=n?.on&&(n.start>n.end?t>=n.start||t<n.end:t>=n.start&&t<n.end)
@@ -32,7 +32,10 @@ async function poll(){
   }
   s=await req('/api.php?do=view');lastOK=Date.now()
   if(!s.agenda){agenda=[];nextRead=0}
-  else if(Date.now()>nextRead){agenda=await events((await req('/api.php?do=calendar')).ics);nextRead=Date.now()+300000}
+  else if(s.agendaSync!==synced||Date.now()>nextRead){
+   const data=await req('/api.php?do=calendar')
+   agenda=await events(data.ics);synced=data.synced||0;nextRead=Date.now()+300000
+  }
  }catch{if(Date.now()-lastOK>180000)reset()}
  finally{loading=false;render()}
 }

@@ -49,9 +49,30 @@ function render(i=page){
  }
  if(i===1)body.innerHTML=`<div class="grid"><form id="night" class="panel stack"><h2>Nachtstand</h2><label class="row"><input type="checkbox" name="on" ${n.on?'checked':''}>Iedere nacht dimmen</label><div class="fields">${field('start','Scherm uit','time',n.start,'required')}${field('end','Scherm aan','time',n.end,'required')}</div><small>Nederlandse tijd. Het rooster geldt ook in het weekend.</small><p>De app toont zwart op minimale helderheid. Kies bij Tablet voor Rooster volgen.</p><button>Rooster opslaan</button></form><form id="message" class="panel stack"><h2>Bericht op de klok</h2><label>Tekst in de blauwe balk<textarea rows="4" name="message" maxlength="180" placeholder="Ik kom vanmiddag langs">${esc(s.message)}</textarea></label><p>Laat dit veld leeg om het bericht te verbergen. Afspraken blijven zichtbaar.</p><button>Bericht opslaan</button></form></div>`
  if(i===2){
- body.innerHTML=`<div class="grid"><form id="agenda" class="panel stack"><div class="row wide"><h2>Agenda koppelen</h2>${pill(s.agenda,'Gekoppeld','Niet gekoppeld')}</div><p>Open op een computer <a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noreferrer">Google Agenda</a>. Kies je agenda en ga naar <b>Agenda integreren</b>. Kopieer het geheime adres in iCal-indeling.</p>${field('url','Geheim iCal-adres','password','','autocomplete="off" required placeholder="https://calendar.google.com/…"')}<small>Dit adres geeft leestoegang tot de hele agenda. Gebruik bij voorkeur een aparte agenda voor deze klok. Deel het adres niet in de chat.</small><button>${s.agenda?'Agenda vervangen':'Agenda koppelen'}</button>${s.agenda?'<button type="button" id="disconnect" class="danger">Loskoppelen</button>':''}</form><div class="panel stack"><h2>Komende zeven dagen</h2><div id="events" class="stack">${s.agenda?'Afspraken ophalen…':'Koppel een agenda om de afspraken hier te bekijken.'}</div><small>De klok controleert ongeveer elke vijf minuten op wijzigingen. Alleen de eerstvolgende of lopende afspraak van vandaag staat op de klok.</small></div></div>`
+ body.innerHTML=`<div class="grid"><form id="agenda" class="panel stack"><div class="row wide"><h2>Agenda koppelen</h2>${pill(s.agenda,'Gekoppeld','Niet gekoppeld')}</div><p>Open op een computer <a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noreferrer">Google Agenda</a>. Kies je agenda en ga naar <b>Agenda integreren</b>. Kopieer het geheime adres in iCal-indeling.</p>${field('url','Geheim iCal-adres','password','','autocomplete="off" required placeholder="https://calendar.google.com/…"')}<small>Dit adres geeft leestoegang tot de hele agenda. Gebruik bij voorkeur een aparte agenda voor deze klok. Deel het adres niet in de chat.</small><button>${s.agenda?'Agenda vervangen':'Agenda koppelen'}</button>${s.agenda?'<button type="button" id="disconnect" class="danger">Loskoppelen</button>':''}</form><div class="panel stack"><div class="row wide"><h2>Komende zeven dagen</h2>${s.agenda?'<button type="button" id="fetchCalendar">Nu ophalen</button>':''}</div><small role="status" id="lastSync"></small><div id="events" class="stack">${s.agenda?'Afspraken ophalen…':'Koppel een agenda om de afspraken hier te bekijken.'}</div><small>De klok haalt de agenda automatisch op. Met Nu ophalen vraagt Beheer direct een nieuwe kopie aan bij Google. De klok leest die binnen circa 30 seconden in. Alleen de eerstvolgende of lopende afspraak van vandaag staat op de klok.</small></div></div>`
  const target=$('#events')
- if(s.agenda)api('calendar').then(x=>events(x.ics)).then(ev=>target.innerHTML=ev.map(e=>'<p class="line">'+esc(eventLabel(e))+'</p>').join('')||'Geen afspraken gepland.').catch(e=>target.textContent=e.message)
+ if(s.agenda){
+  const button=$('#fetchCalendar'),status=$('#lastSync')
+  let version=0
+  async function loadCalendar(force){
+   const current=++version
+   if(force){button.disabled=true;button.textContent='Ophalen…'}
+   try{
+    const data=await api('calendar',force?{}:undefined)
+    const ev=await events(data.ics)
+    if(current!==version||!target.isConnected)return
+    target.innerHTML=ev.map(e=>'<p class="line">'+esc(eventLabel(e))+'</p>').join('')||'Geen afspraken gepland.'
+    status.textContent=data.synced?'Laatst opgehaald bij Google op '+new Date(data.synced*1000).toLocaleString('nl-NL',{timeZone:'Europe/Amsterdam'}):'Geen agenda gekoppeld.'
+    if(force&&data.synced)toast('Agenda opgehaald. De klok werkt binnen circa 30 seconden bij.')
+   }catch(e){
+    if(current!==version||!target.isConnected)return
+    if(!status.textContent)target.textContent='Geen afspraken geladen.'
+    toast(e.message,true)
+   }finally{if(current===version){button.disabled=false;button.textContent='Nu ophalen'}}
+  }
+  button.onclick=()=>loadCalendar(true)
+  loadCalendar(false)
+ }
  }
  if(i===3){
  if(!s.albums[album])album=Object.keys(s.albums)[0]||''
