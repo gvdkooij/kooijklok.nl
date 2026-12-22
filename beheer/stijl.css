@@ -86,3 +86,17 @@ nav button{padding-inline:10px}
 #fix{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));font-size:15px}
 #own .notice{font-size:15px}
 #slots:has(> :only-child) button{display:none}#taxi input[type=time]{min-width:0;width:100%}#taxi .days label:has(:checked){background:#d6ede5;color:#114d42}
+
+.tabletGrid{grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr)}
+.previewTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.previewTitle h2{margin:0}
+.tabletFrame{background:#050812;border-radius:12px;aspect-ratio:16/10;display:grid;place-items:center;overflow:hidden;color:#e3ebe9;text-align:center}
+.tabletFrame>*{grid-area:1/1}
+.tabletFrame span{padding:16px}
+.tabletFrame img,#largeFrame img{display:block;width:100%;height:100%;object-fit:contain}
+#largeFrame{padding:0;border:none;border-radius:12px;background:#050812;width:min(96vw,144vh);max-width:96vw;max-height:96vh}
+#largeFrame::backdrop{background:#061716df}
+#largeFrame button{position:absolute;right:10px;top:10px}
+#largeFrame img{max-height:94vh}
+@media(min-width:851px){.tabletGrid>section{position:sticky;top:16px}}
+@media(max-width:850px){.tabletGrid{grid-template-columns:minmax(0,1fr)}}

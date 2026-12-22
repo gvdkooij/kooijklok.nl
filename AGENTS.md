@@ -70,6 +70,12 @@ adb shell dumpsys accessibility | grep -E 'Bound services:|Enabled services:'
 - Controleer in **Beheer → Tablet** de actuele status, acculading en blokkering. Kies **Rooster volgen**. In **Beheer → Scherm** bepaalt de beheerder of het nachtinterval actief is. Behoud de gekozen tijden en aan/uit-instelling. Bij deze installatie stond het rooster uit met 22.00–07.00 als opgeslagen tijden. Overdag blijft de klok wakker. De nachtstand toont zwart op minimale helderheid en laat het paneel technisch aan.
 - Test de babyfoon uitsluitend met passende toestemming en zorgafspraken. Start lokaal via het volumemenu. Kies daarna op de telefoon **Beheer → Babyfoon → Meekijken**. De rode stopknop blijft bereikbaar. De sessie stopt bij het verlaten van de app of bij nachtstand. Er is geen automatische camerastart.
 
+### Voorvertoning in Beheer
+
+Vanaf appversie 1.1 toont **Beheer → Tablet** een afbeelding van het klokvenster zodra het tabblad zichtbaar is. Wacht bij de eerste keer tot circa 15 seconden. Controleer of het ontvangsttijdstip vervolgens om de paar seconden verandert en of **Vergroten** werkt. De app tekent uitsluitend het eigen klokvenster. Bij nachtstand, babyfoon of verlies van focus zie je een statusmelding. Hiervoor is geen Android-schermdeling nodig.
+
+De server bewaart alleen het laatste beeld in de afgeschermde tabletstatus in `klok-prive/tablet.json`. Neem dit tijdelijke bestand niet mee in back-ups. Het beeld wordt na 12 seconden niet meer getoond en bij een volgende statusupdate zonder kijker verwijderd. Houd de koppeling actief bij een app-update.
+
 ## 5. Website en automatische publicatie
 
 De openbare repository **gvdkooij/kooijklok.nl** is de bron. Wijzig `index.php` voor de opmaak. De klok gebruikt de lokale tijd van de tablet. De dagdelen beginnen om 00.00, 06.00, 12.00 en 18.00 uur. De gekoppelde tablet leest het bericht via de afgeschermde API. Gebruik Beheer → Scherm voor wijzigingen. Houd bericht.json leeg voor oude clients.

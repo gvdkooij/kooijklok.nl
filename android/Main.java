@@ -173,6 +173,11 @@ public class Main extends Activity {
    Edges.set(false);end();prefs.edit().clear().apply();key="";root.removeAllViews();clock.destroy();clock=null;getWindow().setAttributes(resetBrightness());
    CookieManager.getInstance().removeAllCookies(null);pair();return;
   }
+  if(r.optBoolean("preview")){
+   long now=SystemClock.elapsedRealtime();
+   next=Math.min(next,now+(previewUntil>now?2600:0));
+   previewUntil=now+8000;
+  }else previewUntil=0;
   JSONObject n=r.optJSONObject("night");
   if(n!=null)prefs.edit().putBoolean("on",n.optBoolean("on")).putString("start",n.optString("start")).putString("end",n.optString("end")).apply();
   JSONArray q=r.optJSONArray("commands");
@@ -189,16 +194,39 @@ public class Main extends Activity {
    }
   }
  }
+ // Render only the clock view. Never capture Android, other apps or the camera view.
+ long previewUntil;
+ Bitmap preview(){
+  if(!front||!hasWindowFocus()||cam!=null||night||SystemClock.elapsedRealtime()>=previewUntil)return null;
+  View source=loaded?clock:fallback;
+  if(source.getWidth()<1||source.getHeight()<1||!source.isShown())return null;
+  float scale=Math.min(1f,960f/Math.max(source.getWidth(),source.getHeight()));
+  Bitmap frame=Bitmap.createBitmap(Math.round(source.getWidth()*scale),Math.round(source.getHeight()*scale),Bitmap.Config.ARGB_8888);
+  Canvas canvas=new Canvas(frame);
+  canvas.scale(scale,scale);
+  source.draw(canvas);
+  return frame;
+ }
  void pulse(){
   busy=true;
   BatteryManager bat=getSystemService(BatteryManager.class);
   JSONObject data=new JSONObject();
   try{
-   data.put("battery",bat.getIntProperty(4)).put("charging",bat.isCharging()).put("locked",locked)
+   data.put("previewCapable",true).put("focused",hasWindowFocus()).put("battery",bat.getIntProperty(4)).put("charging",bat.isCharging()).put("locked",locked)
     .put("volume",audio.getStreamVolume(3)*100/Math.max(1,audio.getStreamMaxVolume(3))).put("brightness",prefs.getInt("light",75))
     .put("mode",prefs.getString("mode","auto")).put("screen",!front?"background":night?"night":!loaded?"offline":showing).put("baby",cam!=null);
   }catch(Exception ignored){}
+  Bitmap snapshot=null;
+  try{snapshot=preview();}catch(RuntimeException ignored){}
+  final Bitmap frame=snapshot;
   io.execute(()->{
+   if(frame!=null){
+    try{
+     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+     if(frame.compress(Bitmap.CompressFormat.JPEG,78,bytes)&&bytes.size()<450000)
+      data.put("frame",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));
+    }catch(Exception ignored){}finally{frame.recycle();}
+   }
    JSONObject result=null;try{result=request("pulse",data);}catch(Exception ignored){}
    JSONObject r=result;
    runOnUiThread(()->{busy=false;if(!isDestroyed()&&r!=null&&clock!=null)apply(r);});

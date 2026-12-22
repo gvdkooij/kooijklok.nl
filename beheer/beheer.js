@@ -1,4 +1,4 @@
-import {tablet} from './tablet.js'
+import {tablet} from './tablet.js?v=2'
 import {diagnostic,panels} from './diagnose.js?v=3'
 import {events,eventLabel} from '../display.js'
 import {monitor} from './live.js?v=2'
