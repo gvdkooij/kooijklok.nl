@@ -46,9 +46,18 @@ public class Main extends Activity {
   WindowInsetsController c=getWindow().getInsetsController();
   if(c!=null){c.setSystemBarsBehavior(2);c.hide(WindowInsets.Type.systemBars());}
  }
- public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)immerse();else Edges.set(false);}
- protected void onResume(){super.onResume();front=true;immerse();}
- protected void onPause(){front=false;Edges.set(false);end();super.onPause();}
+ void syncLock(){
+  if(Edges.owner!=this)return;
+  boolean focused=front&&hasWindowFocus()&&(menu==null||!menu.isShowing());
+  Edges.set(focused&&clock!=null&&locked);
+  if(focused)immerse();
+ }
+ public void onWindowFocusChanged(boolean f){
+  super.onWindowFocusChanged(f);
+  if(f){syncLock();h.post(this::syncLock);}else Edges.set(false);
+ }
+ protected void onResume(){super.onResume();front=true;Edges.owner=this;syncLock();}
+ protected void onPause(){front=false;if(Edges.owner==this){Edges.owner=null;Edges.set(false);}end();super.onPause();}
  protected void onDestroy(){h.removeCallbacksAndMessages(null);io.shutdownNow();if(clock!=null)clock.destroy();super.onDestroy();}
  public void onBackPressed(){if(cam!=null)end();else if(!locked||key.isEmpty())options();}
  public boolean dispatchTouchEvent(MotionEvent e){
@@ -71,13 +80,21 @@ public class Main extends Activity {
  }
  void options(){
   if(menu!=null&&menu.isShowing())return;
+  locked=false;Edges.set(false);
   menu=new AlertDialog.Builder(this).setTitle("Kooijklok · beheer")
-   .setItems(new String[]{"Aanraking blokkeren","Babyfoon starten…","Klok vernieuwen","Startscherm kiezen","Android-instellingen"},(d,i)->{
+   .setItems(new String[]{"Menu sluiten en blokkeren",cam==null?"Babyfoon starten…":"Babyfoon stoppen","Klok vernieuwen","Startscherm kiezen","Android-instellingen"},(d,i)->{
     if(i==0)locked=true;
-    if(i==1&&clock!=null&&!night&&cam==null)confirm();
+    if(i==1&&cam!=null)end();else if(i==1&&clock!=null&&!night)confirm();
     if(i==2&&clock!=null)refresh();
     if(i>=3)try{startActivity(new Intent(i==3?"android.settings.HOME_SETTINGS":"android.settings.SETTINGS"));}catch(Exception ignored){}
    }).setNegativeButton("Terug",null).show();
+  final AlertDialog dialog=menu;
+  Runnable timeout=dialog::dismiss;
+  h.postDelayed(timeout,30000);
+  dialog.setOnDismissListener(d->{
+   h.removeCallbacks(timeout);
+   if(menu==dialog){menu=null;locked=true;taps=0;h.post(this::syncLock);}
+  });
   menu.setOnKeyListener((d,k,e)->{if(k!=24&&k!=25)return false;dispatchKeyEvent(e);if(locked)d.dismiss();return true;});
  }
  TextView label(String t,int size){
@@ -196,7 +213,7 @@ public class Main extends Activity {
  }
  void end(){
   allowed=false;h.removeCallbacks(stopSession);if(cam==null)return;
-  root.removeView(stop);root.removeView(cam);cam.destroy();cam=null;stop=null;
+  root.removeView(stop);root.removeView(cam);cam.destroy();cam=null;stop=null;locked=true;
  }
  WindowManager.LayoutParams resetBrightness(){WindowManager.LayoutParams p=getWindow().getAttributes();p.screenBrightness=-1;return p;}
  void apply(JSONObject r){
@@ -217,7 +234,7 @@ public class Main extends Activity {
    String op=cmd.optString("op");
    switch(op){
     case "reload":refresh();break;
-    case "lock":case "unlock":locked=op.equals("lock");if(locked&&menu!=null)menu.dismiss();break;
+    case "lock":case "unlock":locked=op.equals("lock");if(locked&&menu!=null)menu.dismiss();syncLock();break;
     case "auto":case "dark":case "wake":prefs.edit().putString("mode",op).apply();break;
     case "brightness":prefs.edit().putInt("light",Math.max(1,v)).apply();break;
     case "volume":audio.setStreamVolume(3,Math.round(v*audio.getStreamMaxVolume(3)/100f),0);break;
@@ -280,7 +297,7 @@ public class Main extends Activity {
     fallback.setText(time+"\n"+now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy",new Locale("nl","NL"))));
     if(t-attempt>30000||t<attempt)refresh();
    }
-   Edges.set(front&&hasWindowFocus()&&locked&&cam==null);if(front&&hasWindowFocus())immerse();
+   if(front)syncLock();
    if(!busy&&SystemClock.elapsedRealtime()>=next){next=SystemClock.elapsedRealtime()+10000;
     if(loaded&&front&&!night)clock.evaluateJavascript(
      "(()=>{const visible=s=>document.querySelector(s+':not([hidden])');return visible('#arrival')?(visible('#arrival.near')?'alert':visible('#tripMap')?'map':'taxi'):visible('#picture')?'photo':visible('header')?'message':'clock'})()",
