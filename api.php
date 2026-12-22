@@ -79,6 +79,9 @@ if(!$a){
  savej('account.json',$a);out(['ok'=>true]);
 }
 $s=getj('state.json',['night'=>['on'=>false,'start'=>'22:00','end'=>'07:00'],'albums'=>[],'photos'=>[],'rules'=>[],'seconds'=>30,'message'=>'','agenda'=>'']);
+if(!empty($s['messageUntil'])&&$s['messageUntil']<=$now){
+ $s['message']='';$s['messageUntil']=0;
+}
 function cookieK($name,$val,$expires){setcookie('__Host-'.$name,$val,['expires'=>$expires,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);}
 function rate($name,$limit){
  global $now;
@@ -226,7 +229,20 @@ switch($action){
   $start=hm($b['start']);$end=hm($b['end']);
   if($start===$end)fail('Kies twee verschillende tijden.');
   $s['night']=['on'=>!empty($b['on']),'start'=>$start,'end'=>$end];break;
- case 'message':if(strlen($b['message'])>800)fail('Bericht te lang.');$s['message']=trim($b['message']);break;
+ case 'message':
+  $text=$b['message']??null;
+  if(!is_string($text)||strlen($text)>800)fail('Ongeldig of te lang bericht.');
+  $s['message']=trim($text);
+  $duration=$b['duration']??'0';
+  if($s['message']==='')$s['messageUntil']=0;
+  elseif($duration==='keep'){
+   if(empty($s['messageUntil'])||($b['previousUntil']??'')!==(string)$s['messageUntil'])fail('De eindtijd is verlopen of gewijzigd. Kies een nieuwe duur.');
+  }else{
+   $minutes=filter_var($duration,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>525600]]);
+   if($minutes===false)fail('Kies een geldige duur van maximaal 365 dagen.');
+   $s['messageUntil']=$minutes?$now+60*$minutes:0;
+  }
+  break;
  case 'agenda':
   $url=trim($b['url']);
   if($url){

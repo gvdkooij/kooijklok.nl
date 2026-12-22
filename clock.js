@@ -6,7 +6,8 @@ function render(){
  const dark=n?.on&&(n.start>n.end?t>=n.start||t<n.end:t>=n.start&&t<n.end)
  document.body.classList.toggle('dark',Boolean(dark))
  const e=agenda.find(x=>Math.max(+x.until,+x.at+60000)>d&&x.at.toDateString()===d.toDateString())
- const items=[s?.message,e&&eventLabel(e)].filter(Boolean)
+ const message=s?.messageUntil&&+d>=s.messageUntil*1000?'':s?.message
+ const items=[message,e&&eventLabel(e)].filter(Boolean)
  const h=el('header')
  h.textContent=items[Math.floor(Date.now()/12000)%items.length]||''
  h.hidden=!h.textContent

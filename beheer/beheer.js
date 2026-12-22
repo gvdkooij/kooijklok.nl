@@ -47,7 +47,32 @@ function render(i=page){
  $('#hour').setAttribute('transform','rotate('+(h*30+m/2)+' 100 100)');$('#min').setAttribute('transform','rotate('+m*6+' 100 100)')}
  tick();const t=setInterval(tick,10000);stop=()=>clearInterval(t)
  }
- if(i===1)body.innerHTML=`<div class="grid"><form id="night" class="panel stack"><h2>Nachtstand</h2><label class="row"><input type="checkbox" name="on" ${n.on?'checked':''}>Iedere nacht dimmen</label><div class="fields">${field('start','Scherm uit','time',n.start,'required')}${field('end','Scherm aan','time',n.end,'required')}</div><small>Nederlandse tijd. Het rooster geldt ook in het weekend.</small><p>De app toont zwart op minimale helderheid. Kies bij Tablet voor Rooster volgen.</p><button>Rooster opslaan</button></form><form id="message" class="panel stack"><h2>Bericht op de klok</h2><label>Tekst in de blauwe balk<textarea rows="4" name="message" maxlength="180" placeholder="Ik kom vanmiddag langs">${esc(s.message)}</textarea></label><p>Laat dit veld leeg om het bericht te verbergen. Afspraken blijven zichtbaar.</p><button>Bericht opslaan</button></form></div>`
+ if(i===1){
+ const until=s.messageUntil?new Date(s.messageUntil*1000).toLocaleString('nl-NL',{timeZone:'Europe/Amsterdam',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''
+ body.innerHTML=`<div class="grid"><form id="night" class="panel stack"><h2>Nachtstand</h2><label class="row"><input type="checkbox" name="on" ${n.on?'checked':''}>Iedere nacht dimmen</label><div class="fields">${field('start','Scherm uit','time',n.start,'required')}${field('end','Scherm aan','time',n.end,'required')}</div><small>Nederlandse tijd. Het rooster geldt ook in het weekend.</small><p>De app toont zwart op minimale helderheid. Kies bij Tablet voor Rooster volgen.</p><button>Rooster opslaan</button></form><form id="message" class="panel stack"><h2>Bericht op de klok</h2><label>Tekst in de blauwe balk<textarea rows="4" name="message" maxlength="180" placeholder="Ik kom vanmiddag langs">${esc(s.message)}</textarea></label><label>Hoe lang blijft het bericht staan?
+ <select name="duration">
+ ${until?'<option value="keep">Tot '+esc(until)+' (huidige eindtijd)</option>':''}
+ <option value="0">Tot ik het zelf verwijder</option>
+ <option value="15">15 minuten</option><option value="30">30 minuten</option>
+ <option value="60">1 uur</option><option value="120">2 uur</option><option value="240">4 uur</option>
+ <option value="480">8 uur</option><option value="1440">24 uur</option>
+ <option value="custom">Zelf invullen</option></select></label>
+ <div class="fields" id="customDuration" hidden>
+ <label>Aantal<input type="number" id="amount" min="1" step="1" value="45" inputmode="numeric" required disabled></label>
+ <label>Eenheid<select id="unit"><option value="1">Minuten</option><option value="60">Uren</option><option value="1440">Dagen</option></select></label></div>
+ <small id="durationNote" role="status"></small>
+ <p>Maak het tekstveld leeg en sla op om het bericht direct te verwijderen. Afspraken blijven zichtbaar.</p>
+ <button>Bericht opslaan</button></form></div>`
+ const form=$('#message'),duration=form.elements.duration,amount=$('#amount'),unit=$('#unit')
+ function explain(){
+  const custom=duration.value==='custom'
+  $('#customDuration').hidden=!custom;amount.disabled=!custom
+  amount.max=525600/Number(unit.value)
+  $('#durationNote').textContent=duration.value==='keep'?(Date.now()>=s.messageUntil*1000?'Het bericht is verlopen. Kies een nieuwe duur om het opnieuw te tonen.':'Het bericht verdwijnt op '+until+' (Nederlandse tijd).'):duration.value==='0'?'Het bericht blijft staan zonder eindtijd.':'De tijd gaat in zodra je het bericht opslaat.'
+ }
+ form.oninput=explain;explain()
+ if(until){const check=setInterval(explain,1000);stop=()=>clearInterval(check)}
+ }
  if(i===2){
  body.innerHTML=`<div class="grid"><form id="agenda" class="panel stack"><div class="row wide"><h2>Agenda koppelen</h2>${pill(s.agenda,'Gekoppeld','Niet gekoppeld')}</div><p>Open op een computer <a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noreferrer">Google Agenda</a>. Kies je agenda en ga naar <b>Agenda integreren</b>. Kopieer het geheime adres in iCal-indeling.</p>${field('url','Geheim iCal-adres','password','','autocomplete="off" required placeholder="https://calendar.google.com/…"')}<small>Dit adres geeft leestoegang tot de hele agenda. Gebruik bij voorkeur een aparte agenda voor deze klok. Deel het adres niet in de chat.</small><button>${s.agenda?'Agenda vervangen':'Agenda koppelen'}</button>${s.agenda?'<button type="button" id="disconnect" class="danger">Loskoppelen</button>':''}</form><div class="panel stack"><div class="row wide"><h2>Komende zeven dagen</h2>${s.agenda?'<button type="button" id="fetchCalendar">Nu ophalen</button>':''}</div><small role="status" id="lastSync"></small><div id="events" class="stack">${s.agenda?'Afspraken ophalen…':'Koppel een agenda om de afspraken hier te bekijken.'}</div><small>De klok haalt de agenda automatisch op. Met Nu ophalen vraagt Beheer direct een nieuwe kopie aan bij Google. De klok leest die binnen circa 30 seconden in. Alleen de eerstvolgende of lopende afspraak van vandaag staat op de klok.</small></div></div>`
  const target=$('#events')
@@ -140,6 +165,10 @@ root.onsubmit=e=>{
    await refresh()
    if(failed.length){$('#progress').className='notice';$('#progress').textContent='Niet toegevoegd: '+failed.join(', ')}
    toast((files.length-failed.length)+' van '+files.length+' foto’s toegevoegd');return
+  }
+  if(id==='message'){
+   if(b.duration==='keep')b.previousUntil=String(s.messageUntil)
+   if(b.duration==='custom')b.duration=String(Number($('#amount').value)*Number($('#unit').value))
   }
   if(id==='rule'){b.id=edit;b.days=f.getAll('days')}
   if(id==='password'&&b.pass!==b.repeat)throw Error('De wachtwoorden verschillen.')
