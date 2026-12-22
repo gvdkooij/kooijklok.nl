@@ -25,7 +25,7 @@ header('Content-Type: text/html; charset=utf-8');
 <style>
 *{box-sizing:border-box}
 body{margin:0;height:100vh;height:100dvh;background:#050618;color:#f6fbff;font:600 6vw/1.16 "Trebuchet MS",system-ui,sans-serif;display:flex;flex-direction:column;text-align:center}
-header{background:linear-gradient(#247bff,#1645de);padding:2vh 3vw;font-size:min(4.6vw,9vh);font-weight:500;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+header{background:#d83b35;color:#fff;padding:2vh 3vw;font-size:min(4.6vw,9vh);font-weight:500;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
 main{flex:1;min-height:0;display:grid;grid-template-columns:42% 58%;grid-template-rows:100%;align-items:center;padding:0 2vw}
 svg{width:100%;height:100%;fill:currentColor;font-size:17px}
 path{stroke:currentColor;stroke-linecap:round}
