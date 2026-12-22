@@ -283,7 +283,7 @@ switch($action){
   $op=$b['op'];$id=$b['id']??'';
   if($op==='open'){
    $minutes=$b['minutes']??0;
-   if(!in_array($minutes,[0,5,30,60,120,240,480],true)||($minutes&&!$sender))fail('Ongeldige sessie.',403);
+   if(!in_array($minutes,[0,5,30,60,120,240,480,1440],true)||($minutes&&!$sender))fail('Ongeldige sessie.',403);
    $v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+($minutes?:480)*60,'audioOnly'=>$minutes>0];
   }
   elseif(!$v||$id!==$v['id'])fail('Sessie afgelopen.',409);
@@ -295,7 +295,9 @@ switch($action){
    if(($v['guest']??null)!==$session||!isset($v['viewer'])||$v['viewer']!==($b['viewer']??''))fail('Geen actieve verbinding.',403);
    unset($v['guest'],$v['viewer'],$v['offer'],$v['answer']);
   }
-  elseif($op==='watch'){$v['guest']=$session;$v['viewer']=shortid();unset($v['offer'],$v['answer']);}
+  elseif($op==='watch'||$op==='rejoin'){
+   if($op==='rejoin'&&(empty($v['audioOnly'])||($v['guest']??null)!==$session||!isset($v['viewer'])||$v['viewer']!==($b['viewer']??'')))fail('Verbinding beëindigd.',409);
+   $v['guest']=$session;$v['viewer']=shortid();unset($v['offer'],$v['answer']);}
   elseif(in_array($op,['offer','answer'],true)&&isset($v['viewer'])&&$b['viewer']===$v['viewer']){
    if(strlen($b['sdp'])>100000)fail('Te veel gegevens.');
    $v[$op]=$b['sdp'];

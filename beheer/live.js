@@ -8,10 +8,10 @@ export function monitor(body,api,toast,tablet=false){
  <audio id="sound" autoplay controls hidden></audio>
  <video id="screen" autoplay playsinline controls hidden></video>
  <button id="talk" hidden>Terugpraten</button><button class="danger" id="end" hidden>Verbinding stoppen</button>
- <small>Stoppen verbreekt je verbinding. Binnen de gekozen periode kun je opnieuw luisteren. De rode stopknop op de tablet beëindigt de hele sessie.</small>
+ <small>Na Luisteren stoppen blijft het geluid uit tot je zelf opnieuw verbindt. Bij een korte storing probeert Beheer automatisch opnieuw te verbinden. Binnen de gekozen periode kun je opnieuw luisteren. De rode stopknop op de tablet beëindigt de hele sessie.</small>
  </div>
  <div class="panel stack"><h2>Zorgmodus starten</h2>
- <p>Druk op de tablet op + − + − + −. Kies <b>Babyfoon starten</b>, daarna <b>Alleen geluid</b> en de gewenste duur. Bevestig ter plaatse. Geef Android zo nodig toegang tot de microfoon tijdens gebruik.</p>
+ <p>Druk op de tablet op + − + − + −. Kies <b>Babyfoon starten</b>, daarna <b>Alleen geluid</b> en de gewenste duur (tot 24 uur). Bevestig ter plaatse. Geef Android zo nodig toegang tot de microfoon tijdens gebruik.</p>
  <p>De camera blijft uit bij Alleen geluid. De klok toont wanneer iemand luistert. De sessie stopt bij het verstrijken van de tijd, bij nachtstand of als je de app verlaat.</p>
  <p class="notice">Gebruik dit alleen met passende toestemming en zorgafspraken. Stop bij verzet. Sommige netwerken blokkeren de verbinding. Dit is geen alarmsysteem.</p>
  <details><summary>Beeld en geluid vanuit deze browser delen</summary>
@@ -19,10 +19,10 @@ export function monitor(body,api,toast,tablet=false){
  <button id="send" disabled>Camera en microfoon starten</button></details>
  </div></div>`
  const el=id=>body.querySelector('#'+id),status=el('status'),video=el('screen'),end=el('end'),send=el('send'),watch=el('watch'),check=el('consent')
- const minutes=tablet?Number(location.hash.match(/^#audio=(5|30|60|120|240|480)$/)?.[1]||0):0
+ const minutes=tablet?Number(location.hash.match(/^#audio=(5|30|60|120|240|480|1440)$/)?.[1]||0):0
  let audioOnly=minutes>0,until='',availability,sessionTimer,health,seen=0
  const ready=el('ready'),sound=el('sound')
- function time(limit){return new Date(limit*1000).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Amsterdam'})}
+ function time(limit){return new Date(limit*1000).toLocaleString('nl-NL',{hour:'2-digit',minute:'2-digit',weekday:'short',timeZone:'Europe/Amsterdam'})}
  async function checkReady(){
   if(disposed||tablet||active)return
   try{
@@ -69,8 +69,19 @@ export function monitor(body,api,toast,tablet=false){
   if(pc)pc.close()
   if(host&&id)signal('close').catch(()=>{})
   id=viewer=stream=pc=null;host=false;video.srcObject=null;video.hidden=end.hidden=true
-  check.checked=false;check.disabled=false;send.disabled=true;watch.disabled=true
+  check.checked=false;check.disabled=false;send.disabled=true;watch.disabled=true;end.textContent='Verbinding stoppen'
   status.className='';status.textContent=note;checkReady()
+ }
+ let reconnect=false,attempts=0
+ function lost(){
+  if(!active)return
+  if(!audioOnly)return close('Verbinding weggevallen. Probeer opnieuw te verbinden.')
+  const old=pc;pc=null;old?.close();clearTimeout(deadline)
+  if(host){muteHost();speaker.srcObject=null;return}
+  silence();talk.hidden=true;sound.pause();sound.srcObject=null;sound.hidden=true
+  if(++attempts>2)return close('Verbinding weggevallen. Kies Luisteren om opnieuw te verbinden.')
+  reconnect=true
+  status.textContent='Geluid onderbroken · opnieuw verbinden…'
  }
  function connection(){
   if(pc)pc.close()
@@ -78,7 +89,7 @@ export function monitor(body,api,toast,tablet=false){
   con.onconnectionstatechange=()=>{
    if(pc!==con||!active)return
    if(con.connectionState==='connected'){
-    clearTimeout(deadline)
+    attempts=0;clearTimeout(deadline)
     if(!host&&talk)talk.hidden=false
     if(host&&audioOnly){
      status.textContent='Microfoon aan · iemand luistert · tot '+until
@@ -86,12 +97,11 @@ export function monitor(body,api,toast,tablet=false){
     }else status.textContent=host?'Camera en microfoon aan · iemand kijkt live mee':'Live verbonden · gebruik de speler voor geluid'
    }
    if(['failed','disconnected','closed'].includes(con.connectionState)){
-    if(host&&audioOnly){muteHost();pc=null;con.close();speaker.srcObject=null;return}
-    close('Verbinding weggevallen. Probeer opnieuw te verbinden.')
+    lost()
    }
   }
   clearTimeout(deadline)
-  deadline=setTimeout(()=>{if(pc===con&&con.connectionState!=='connected'){if(host&&audioOnly){muteHost();pc=null;con.close();return}close('Verbinding niet gelukt. Controleer het wifinetwerk.')}},35000)
+  deadline=setTimeout(()=>{if(pc===con&&con.connectionState!=='connected')lost()},25000)
   return con
  }
  async function publish(con,description,role){
@@ -106,11 +116,18 @@ export function monitor(body,api,toast,tablet=false){
  async function poll(epoch){
   if(epoch!==run||disposed||!active)return
   try{
-   if(host&&Date.now()-last>10000){await signal('pulse');last=Date.now()}
+   if(host&&Date.now()-last>10000){await signal('pulse');last=Date.now();if(epoch!==run)return}
    const v=await api('signals')
    if(epoch!==run)return
    if(!v.id||v.id!==id||(!host&&v.viewer!==viewer))return close('Sessie beëindigd of vervangen.')
    seen=Date.now()
+   if(!host&&reconnect){
+    const joined=await signal('rejoin')
+    if(epoch!==run)return
+    viewer=joined.viewer;reconnect=false
+    timer=setTimeout(()=>poll(epoch),1000)
+    return
+   }
    if(host&&viewer&&viewer!==v.viewer){
     muteHost();const old=pc;pc=null;old?.close();speaker.srcObject=null;viewer=null
     if(!audioOnly)status.textContent='Camera en microfoon aan · wacht op kijker'
@@ -135,10 +152,18 @@ export function monitor(body,api,toast,tablet=false){
     await publish(con,await con.createAnswer(),'answer')
    }
    if(epoch===run)timer=setTimeout(()=>poll(epoch),pc?.connectionState==='connected'?4000:1800)
-  }catch{if(epoch===run)close('Verbinding gestopt. Controleer internet en log zo nodig opnieuw in.')}
+  }catch{
+   if(epoch!==run)return
+   if(audioOnly&&Date.now()-seen<18000){
+    if(!host&&!reconnect)lost()
+    if(host&&pc?.connectionState!=='connected'){lost();viewer=null}
+    if(epoch===run)timer=setTimeout(()=>poll(epoch),1800)
+   }else close('Verbinding gestopt. Controleer internet en log zo nodig opnieuw in.')
+  }
  }
  async function start(local){
   if(active||disposed||local&&!check.checked)return
+  reconnect=false;attempts=0
   const epoch=++run
   active=true;host=local;watch.disabled=send.disabled=check.disabled=true;end.hidden=false
   audioOnly=minutes>0
@@ -159,6 +184,7 @@ export function monitor(body,api,toast,tablet=false){
     const v=await api('signals');if(!v.id)throw Error('Geen zender actief. Start eerst lokaal op de tablet.')
     if(epoch!==run)return
     audioOnly=!!v.audioOnly
+    end.textContent=audioOnly?'Luisteren stoppen':'Verbinding stoppen'
     id=v.id;const joined=await signal('watch')
     if(epoch!==run)return
     viewer=joined.viewer;video.muted=false

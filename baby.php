@@ -7,4 +7,4 @@ if(!is_string($cookie)||!isset($a['device'])||!hash_equals($a['device'],hash('sh
 ?>
 <!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0;background:#65151d;color:white;font: bold 16px system-ui}main{display:flex;align-items:center;gap:12px;padding-right:180px;height:76px}video{width:96px;height:72px}</style>
-<main>Babyfoon laden…</main><script type="module" src="/beheer/baby.js?v=3"></script></html>
+<main>Babyfoon laden…</main><script type="module" src="/beheer/baby.js?v=4"></script></html>

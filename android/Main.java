@@ -139,12 +139,12 @@ public class Main extends Activity {
  final Runnable stopSession=()->end();
  void confirm(){
   new AlertDialog.Builder(this).setTitle("Babyfoon · kies de duur")
-   .setItems(new String[]{"Alleen geluid · 5 minuten","Alleen geluid · 30 minuten","Alleen geluid · 1 uur","Alleen geluid · 2 uur","Alleen geluid · 4 uur","Alleen geluid · 8 uur","Beeld en geluid · maximaal 8 uur"},(d,i)->approve(new int[]{5,30,60,120,240,480,0}[i]))
+   .setItems(new String[]{"Alleen geluid · 5 minuten","Alleen geluid · 30 minuten","Alleen geluid · 1 uur","Alleen geluid · 2 uur","Alleen geluid · 4 uur","Alleen geluid · 8 uur","Alleen geluid · 24 uur","Beeld en geluid · maximaal 8 uur"},(d,i)->approve(new int[]{5,30,60,120,240,480,1440,0}[i]))
    .setNegativeButton("Annuleren",null).show();
  }
  void approve(int minutes){
   careMinutes=minutes;
-  String notice=minutes>0?"De beheerder kan "+minutes+" minuten lang herhaaldelijk luisteren en terugpraten. De camera blijft uit. De rode knop stopt de sessie. ":"De beheerder kan live meekijken, luisteren en terugpraten. ";
+  String notice=minutes>0?"De beheerder kan "+(minutes==1440?"24 uur":minutes+" minuten")+" lang herhaaldelijk luisteren en terugpraten. De camera blijft uit. De rode knop stopt de sessie. ":"De beheerder kan live meekijken, luisteren en terugpraten. ";
   new AlertDialog.Builder(this).setTitle(minutes>0?"Zorgmodus starten?":"Beeld en geluid starten?")
    .setMessage(notice+"Start alleen met passende toestemming en zorgafspraken. Stop bij verzet. De app neemt niets op.")
    .setNegativeButton("Annuleren",null).setPositiveButton("Ik heb toestemming",(d,i)->{
