@@ -1,174 +1,85 @@
-# Kooijklok op een Android-tablet
+# Kooijklok op de A10
 
-Gebruik dit draaiboek voor een volgende tablet. De website en de koppeling met GitHub zijn gedeeld. Voor een vervangende tablet hoef je niets aan aaPanel, GitHub of DNS te wijzigen. Het huidige beheer ondersteunt één gekoppelde privéklok. Vraag vóór vervanging of de bestaande tablet mag worden afgemeld.
+De geteste installatie gebruikt één Android-app, `nl.kooijklok.app`. De app is het Android-startscherm. Ze toont de afgeschermde klok van https://kooijklok.nl/ en valt bij een offline start terug op een lokale klok. Beheer staat op [kooijklok.nl/beheer](https://kooijklok.nl/beheer/#tablet). Voor een volgende tablet blijven de server en de webhook zoals ze zijn.
 
-## Snel bedienen zonder kabel
+## 1. Kies de juiste installatie
 
-**Druk kort op volume + − + − + −** (drie keer harder en zachter). Begin met harder, laat elke knop los en houd ongeveer een halve seconde tussen de drukken. Druk ze niet tegelijk in. Bij een fout of lange pauze wacht je twee seconden en begin je opnieuw.
+- **Update op dezelfde tablet** — gebruik de bestaande ondertekeningssleutel en installeer met `adb install -r`. Laat de appgegevens, koppeling en het ingestelde rooster intact. Verhoog bij een nieuwe release de versie in het manifest. Controleer na afloop stap 4.
+- **Na een fabrieksreset of op een vervangende tablet** — volg alle stappen. Eén tablet tegelijk kan de klok bekijken. Koppel pas wanneer de oude tablet zijn toegang mag verliezen.
+- De [Android-broncode](android/) hoort bij de website. Wijzigingen aan de Android-code vereisen een nieuwe APK en installatie op de tablet. De website wordt apart via aaPanel gepubliceerd.
 
-- Na het starten van `kloktouch clock` zijn aanrakingen geblokkeerd. De eerste reeks geeft het scherm vrij. Dezelfde reeks blokkeert het opnieuw.
-- Veeg na het vrijgeven vanaf de onderrand omhoog en tik op de ronde Home-knop om Fully te verlaten. Open eerst Fully opnieuw vóór je de aanrakingen blokkeert. De blokkering geldt voor het hele scherm.
-- De combinatie werkt zonder USB zolang de nieuwe helper draait. Na een herstart opent Fully vanzelf, maar moet je stap 4 opnieuw via ADB uitvoeren. Op de oorspronkelijke A10 kan dit met **Klok vastzetten.command**.
+### APK bouwen op macOS of Linux
 
-## 1. Tablet koppelen
+Gebruik JDK 17, Android SDK Platform 34, Build Tools 34.0.0, Platform Tools en zip. Zet `JAVA_HOME` en `ANDROID_HOME` naar de lokale installaties. Gebruik de bestaande privésleutel en het bijbehorende wachtwoordbestand buiten de repository. Bewaar daarvan een beveiligde back-up. Upload ook geen koppelcodes, accountgegevens, apparaat-ID's of ondertekende builds.
 
-Getest op een A10 met Android 14, arm64-v8a, 1280 × 800 in liggende stand en Fully Kiosk Browser 62-play. Gebruik de gratis modus. Koop geen PLUS en stel geen nieuwe schermcode in.
-
-1. Verbind de tablet met wifi. Controleer automatische datum, tijd en tijdzone voor Nederland. Sluit een voeding aan die de accu bij permanent schermgebruik op peil houdt.
-2. Installeer **Fully Kiosk Browser** van Fully Factory via Google Play. Het pakket is `de.ozerov.fully`. Gebruik niet Fully Single App Kiosk.
-3. Tik in Android bij *Over de tablet* zeven keer op *Buildnummer* als ontwikkelaarsopties nog ontbreken. Zet USB-foutopsporing aan, gebruik een USB-datakabel en vertrouw uitsluitend de eigen beheercomputer.
-4. Gebruik Android SDK Platform Tools op de Mac. Voer de blokken in dezelfde terminal uit. Selecteer expliciet het juiste serienummer uit de lijst. Publiceer het nummer niet.
+Voer vanuit de hoofdmap van de repository uit. Pas de twee privépaden lokaal aan.
 
 ```sh
-export PATH="$HOME/platform-tools:$PATH"
-adb devices -l
-# Vervang de waarde hieronder. De status moet device zijn.
-export ANDROID_SERIAL='VUL_HET_SERIENUMMER_IN'
-adb get-state
-adb shell getprop ro.product.model
-adb shell getprop ro.build.version.release
-adb shell getprop ro.product.cpu.abi
-adb shell pm path de.ozerov.fully
-adb shell settings get global stay_on_while_plugged_in
-adb shell svc power stayon true
-adb shell am start -n de.ozerov.fully/.FullyActivity
+export KLOK_KEYSTORE="$HOME/.kooijklok/local.jks"
+export KLOK_PASSFILE="$HOME/.kooijklok/pass"
+export KLOK_OUT="$HOME/Kooijklok-build"
+sh android/build.sh
 ```
 
-Noteer afwijkende oorspronkelijke instellingen lokaal. Gebruik bij een ander schermformaat de namen van menuopties en geen vaste tikcoördinaten.
+Bij een afwijkende SDK-indeling kun je `ANDROID_JAR` en `BUILD_TOOLS` als absolute paden opgeven. Het script controleert de handtekening. Vergelijk de SHA-256 van het **certificaat** met `75b6f9086c2f1a50a8569c72dea645fa041e15fb24a4832f8fe2c33dc16bbfa6`. Stop bij een afwijking. Verwijder de bestaande app niet om een fout met de handtekening te verhelpen.
 
-## 2. Fully instellen en herstart testen
+## 2. Installeren en koppelen
 
-Veeg vanaf de linkerrand naar rechts en kies **Settings**. Vul bij de eerste configuratie dezelfde URL in.
-
-| Menu | Instelling | Waarde |
-| --- | --- | --- |
-| Web Content Settings | Start URL | https://kooijklok.nl/ zonder poort 8000 |
-| Device Management | Keep Screen On | Aan |
-| Device Management | Screen Off Timer | 0 |
-| Device Management | Unlock Screen | Aan zoals op de A10. Laat een bestaande beveiligde schermcode intact |
-| Device Management | Launch on Boot | Aan |
-| Kiosk Mode (PLUS) | Enable Kiosk Mode | Uit |
-
-Geef voor opstarten via de Android-melding aan **Fully Kiosk Browser** toestemming voor weergave over andere apps. Deze toestemming laat de app andere schermen bedekken. De gratis opstelling gebruikt geen toegankelijkheidsdienst, gebruikstoegang, exacte alarmen of wijziging van de standaardlauncher. Laat de klok schermvullend zien via **Goto Start URL**.
-
-Herstart de tablet vóór het vastzetten. Wacht tot Android en wifi klaar zijn, op de A10 circa twee minuten. Raak het scherm tijdens de test niet aan.
+1. Stel wifi, automatische datum en tijd en tijdzone **Europe/Amsterdam** in. Sluit een oplader aan voor continu gebruik. Activeer ontwikkelaarsopties door zeven keer op het buildnummer te tikken. Schakel USB-foutopsporing in en sta de vertrouwde computer op de ontgrendelde tablet toe.
+2. Voer `adb devices` uit. Kies de juiste regel met status `device`. Gebruik in dezelfde terminal het serienummer alleen lokaal.
 
 ```sh
-adb shell appops get de.ozerov.fully SYSTEM_ALERT_WINDOW
+export ANDROID_SERIAL='VUL_HIER_HET_SERIENUMMER_IN'
+adb shell getprop ro.build.version.sdk
+adb install --no-incremental -r "$KLOK_OUT/Kooijklok.apk"
+adb shell cmd package set-home-activity nl.kooijklok.app/.Main
+adb shell input keyevent KEYCODE_HOME
+```
+
+3. Sluit de eenmalige uitleg over volledig scherm met **Got it**. Open de app via Home zodat Android één klokvenster gebruikt. Bij twee klokvensters kan Beheer ten onrechte ‘App op achtergrond’ melden. Herstart dan de tablet.
+4. Log op telefoon of laptop in bij [Beheer → Tablet](https://kooijklok.nl/beheer/#tablet). Kies **Koppelcode maken**. Typ de acht cijfers binnen vijf minuten op de tablet en kies **Koppelen**. De code is eenmalig. Gebruik op de beheertelefoon geen browserkoppeling. Controleer na circa tien seconden of de tablet online komt. Bij trage wifi kan de lokale klok eerst verschijnen.
+
+## 3. Automatisch starten en alle schermranden blokkeren
+
+**Beide instellingen zijn nodig op de A10 met Android 14.** De app blokkeert gewone aanrakingen zelf. De extra toegankelijkheidsdienst vangt ook de randgebaren af.
+
+1. Druk kort **+ − + − + −**, telkens één volumeknop met ongeveer een halve seconde ertussen. Kies **Android-instellingen**.
+2. Open **Background Manage** en zet alleen **Kooijklok** op **Allowed**. Controleer de tekst onder de appnaam. Op deze A10 kan de fabrikant de dienst na een herstart tegenhouden als hier **Disallowed** staat. Rechtstreeks openen kan met `adb shell am start -n com.softwinner.awmanager/.AwManager`.
+3. Ga naar **Instellingen → Toegankelijkheid → Kooijklok randgebaren** en schakel de dienst in. Behoud alle andere diensten. Deze dienst leest geen scherminhoud. Op Android ouder dan 14 is volledige randblokkering niet beschikbaar.
+4. Voor direct opstarten op deze speciale kloktablet is met toestemming van de eigenaar de onbeveiligde Android-optie **Vegen** gewijzigd in **Geen**. Laat op andere apparaten een bestaande pincode, wachtwoord of patroon intact. Na een beveiligde start kan eerst ontgrendelen nodig zijn.
+5. Ga terug naar Home. Zet de blokkering weer aan via het menu of herstart. De volumereeks opent bij vergrendeling het beheermenu. Dezelfde reeks sluit het menu en vergrendelt weer. Dit voorkomt onbedoelde aanrakingen. De volumereeks is geen geheim wachtwoord.
+
+## 4. Test na een echte herstart
+
+```sh
 adb reboot
 adb wait-for-device
-adb shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
-adb shell dumpsys window | grep mCurrentFocus
-adb shell dumpsys power | grep -E 'mStayOn=|SCREEN_BRIGHT_WAKE_LOCK'
+adb shell getprop sys.boot_completed
 ```
 
-Controleer op het scherm of Fully vanzelf verschijnt met links de analoge klok en rechts de juiste weekdag, het dagdeel en de datum. Bij vertraging de laatste twee controles herhalen. Controleer dat de minutenwijzer verspringt en het scherm aan blijft. Bij een beveiligd Android-vergrendelscherm kan eerst ontgrendelen nodig zijn.
-
-### Beheer en koppeling vóór het vastzetten
-
-Laat de bestaande koppeling intact als de klok al werkt. Bij eerste gebruik of na het wissen van cookies open je **https://kooijklok.nl/beheer/** in Fully op de bedoelde tablet. Log in en kies **Tablet → Deze browser als klok koppelen**. Bevestig alleen op de bedoelde tablet. De vorige koppeling vervalt. De beheersessie in deze browser wordt beëindigd en de klok opent. Zorg dat de Start URL op https://kooijklok.nl/ staat. Bewaar geen beheerwachtwoord op de tablet. De apparaatsleutel staat in een beveiligde cookie met een looptijd van één jaar. 
-
-In **Scherm** kun je de dagelijkse nachtstand en de tekst van de blauwe balk instellen. **Agenda** accepteert een geheim Google iCal-adres voor alleen-lezen. Gebruik een aparte agenda, want ook de gekoppelde tablet heeft toegang tot de inhoud. Gebruik **Albums** voor meerdere foto's tegelijk en **Planning** om een album of foto te tonen. In **Account** kun je het wachtwoord wijzigen. De server levert de klok uitsluitend aan de gekoppelde browser. Een beheerlogin op zichzelf geeft geen toegang tot de klok.
-
-### Fysieke nachtstand op de A10
-
-Zonder helper toont de pagina tijdens de nacht alleen zwart. Met de helper verstuurt Android bij een roosterwisseling SLEEP of WAKEUP. De helper vraagt het rooster elke 25 seconden via HTTPS op, gebruikt Europe/Amsterdam en bewaart de laatste tijden in het geheugen. Controleer voor een hele nacht of de tablet vanzelf ontwaakt. Android kan achtergrondprocessen onderbreken. De helper is getest met een korte slaapcyclus. Na een herstart moet hij opnieuw worden gestart.
-
-De bron staat in `tablet/nacht.go`. Het IP-adres in DialContext moet bij verhuizing van de server worden aangepast. De certificaatcontrole blijft op de domeinnaam staan. Het aparte bestand `nacht.key` geeft alleen toegang tot het rooster. Bewaar dit op de beheercomputer buiten de repository. Gebruik bij vervanging de bestaande lokale sleutel vanaf de Mac. Neem nooit wachtwoorden, koppelsleutels of privébestanden op in Git.
+Wacht op de waarde `1` en geef wifi en de dienst daarna even tijd. Bevestig zo nodig de USB-melding op de tablet. Voor normaal gebruik kan de computer los.
 
 ```sh
-# Alleen voor Android arm64. Gebruik een tijdelijke map buiten Git.
-binmap=$(mktemp -d)
-GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$binmap/kloknacht" tablet/nacht.go
-adb push "$binmap/kloknacht" /data/local/tmp/kloknacht
-adb push "$PAD_NAAR_NACHTSLEUTEL" /data/local/tmp/nacht.key
-adb shell 'cd /data/local/tmp && chmod 600 nacht.key && chmod 700 kloknacht && ./kloknacht test'
+adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+adb shell dumpsys window | grep -E 'mCurrentFocus|mHoldScreenWindow'
+adb shell dumpsys accessibility | grep -E 'Bound services:|Enabled services:'
 ```
 
-Controleer of de tijden kloppen en de test met `<nil>` eindigt. Start de helper met stap 4. De lokale Mac-snelkoppeling voor het eerste apparaat start de reeds geïnstalleerde helper ook.
+- Controleer of Home naar `nl.kooijklok.app/.Main` wijst. De klok moet vanzelf vooraan staan en het scherm wakker houden. Bij **Bound services** moet **Kooijklok randgebaren** staan. Alleen een vermelding bij **Enabled services** is onvoldoende. Controleer bij problemen eerst **Background Manage**.
+- Test op het apparaat met een vinger. Tik op het scherm en veeg vanaf boven, onder en beide zijkanten. Er mogen geen balken verschijnen. Controleer dat **+ − + − + −** het beheer opent en bij herhaling weer vergrendelt. Herhaal de veegtest. Deze combinatie is op de A10 na herstart getest.
+- Controleer in **Beheer → Tablet** de actuele status, acculading en blokkering. Kies **Rooster volgen**. In **Beheer → Scherm** bepaalt de beheerder of het nachtinterval actief is. Behoud de gekozen tijden en aan/uit-instelling. Bij deze installatie stond het rooster uit met 22.00–07.00 als opgeslagen tijden. Overdag blijft de klok wakker. De nachtstand toont zwart op minimale helderheid en laat het paneel technisch aan.
+- Test de babyfoon uitsluitend met passende toestemming en zorgafspraken. Start lokaal via het volumemenu. Kies daarna op de telefoon **Beheer → Babyfoon → Meekijken**. De rode stopknop blijft bereikbaar. De sessie stopt bij het verlaten van de app of bij nachtstand. Er is geen automatische camerastart.
 
-## 3. Aanrakingen blokkeren zonder PLUS
-
-Laat zowel Androids app-vastzetten als de kioskmodus van Fully uit. Alleen de helper hieronder blokkeert fysieke tikken en vegen, inclusief het linkermenu. Dit is bescherming tegen onbedoeld bedienen, geen beveiligde kiosk. De fysieke knoppen en ADB blijven werken. Iedereen die de combinatie kent kan de bediening vrijgeven. Er is geen pincode.
-
-**Na elke herstart** opent Fully automatisch, maar de aanraakblokkering stopt. Herhaal dan alleen stap 4 als de helper nog op de tablet staat. Zonder Mac kun je de bediening herstellen door de tablet opnieuw op te starten.
-
-Controleer eerst de hardware met `adb shell getevent -pl`. De geteste sensor heet **gslX680** en heeft BTN_TOUCH, ABS_MT_POSITION_X/Y en INPUT_PROP_DIRECT. De volumeknoppen verschijnen op de A10 als **sunxi-keyboard** met KEY_VOLUMEUP en KEY_VOLUMEDOWN. Controleer beide apparaatnamen. Het eventnummer kan veranderen. De helper zoekt op naam, leest geen aanrakingen en stopt bij een onbekende sensor. Bij andere hardware eerst de juiste sensor en architectuur vaststellen. Blokkeer nooit alle invoerapparaten. Bij geweigerde toegang geen root of aanpassing van SELinux toepassen.
-
-Voer dit uit vanuit de repository met AGENTS.md. De bouwmap blijft buiten de website. Alleen voor arm64-v8a met de hierboven genoemde sensor. Python 3 met pip is nodig voor de lokale compiler.
-
-```sh
-build=$(mktemp -d)
-awk '/^```c$/{p=1;next} /^```$/{p=0} p' AGENTS.md > "$build/kloktouch.c"
-python3 -m pip install --target "$build/compiler" ziglang==0.13.0
-"$build/compiler/ziglang/zig" cc -target aarch64-linux-musl -Os -static -s "$build/kloktouch.c" -o "$build/kloktouch"
-adb push "$build/kloktouch" /data/local/tmp/kloktouch.new && adb shell '
-cd /data/local/tmp || exit 1
-chmod 700 kloktouch.new && ./kloktouch.new || exit 1
-if pidof kloktouch >/dev/null; then killall kloktouch || exit 1; sleep 1; fi
-mv kloktouch.new kloktouch && echo "Knopbediening geïnstalleerd"
-'
-```
-
-Ga alleen verder als **Knopbediening geïnstalleerd** verschijnt. Zonder argument controleert de nieuwe helper of hij de sensor en de volumeknoppen kan openen en de knopstatus kan lezen. Hij sluit daarna stil af. Bij een fout blijft de oude versie staan. Stap 4 start de nieuwe versie. Houd stap 5 bij de hand.
-
-## 4. Aanraakblokkering starten
-
-Open Fully schermvullend. Als de navigatiebalk blijft staan, gebruik stap 5 en breng Fully opnieuw naar de voorgrond. Voer daarna dit blok uit. Gebruik nooit een vast taaknummer.
-
-```sh
-adb shell '
-dumpsys activity activities | grep topResumedActivity | grep -qF "de.ozerov.fully/.FullyActivity " || { echo "Open eerst Fully Kiosk Browser."; exit 1; }
-dumpsys activity activities | grep -q mLockTaskModeState=NONE || { echo "Hef eerst het vastzetten van Fully op."; exit 1; }
-if ! pidof kloknacht >/dev/null && [ -x /data/local/tmp/kloknacht ]; then
- nohup /data/local/tmp/kloknacht </dev/null >/dev/null 2>&1 &
-fi
-if ! pidof kloktouch >/dev/null; then
- nohup /data/local/tmp/kloktouch clock </dev/null >/dev/null 2>&1 &
- sleep 1
-fi
-pidof kloktouch >/dev/null || exit 1
-echo "De knopbediening draait."
-'
-adb shell dumpsys activity activities | grep mLockTaskModeState
-adb shell pidof kloktouch
-```
-
-Verwacht mLockTaskModeState=NONE en een procesnummer. Een procesnummer geeft niet aan of de aanrakingen op dat moment geblokkeerd zijn.
-
-### Praktijktest bij installatie
-
-1. Veeg fysiek vanaf de linkerrand. Bij een pas gestarte helper blijft het menu dicht.
-2. Druk **+ − + − + −**. Veeg opnieuw vanaf links. Het Fully-menu moet nu openen. Sluit het door naast het menu te tikken. Test of Home werkt en open Fully opnieuw.
-3. Druk nogmaals **+ − + − + −**. Controleer dat het menu dicht blijft en de klok doorloopt. Test ook zonder USB. Laat de tablet uiteindelijk geblokkeerd achter.
-4. Werkt de reeks niet, controleer beide apparaatnamen uit stap 3 en of de nieuwe helper draait. Gebruik echte knoppen en een echte vinger. ADB-invoer simuleert deze fysieke test niet.
-
-Op de eerste A10 is het vrijgeven na zes fysieke drukken bevestigd met een sensortest. De meegeleverde logische test controleert twee opeenvolgende reeksen en te lange pauzes.
-
-## 5. Bediening herstellen
-
-Probeer eerst de volumeknoppen. Als dat niet lukt, kun je de helper stoppen met de volgende opdrachten. Verbind de vertrouwde Mac en selecteer opnieuw ANDROID_SERIAL als je een nieuwe terminal gebruikt.
-
-```sh
-adb shell 'if pidof kloktouch >/dev/null; then killall kloktouch; fi'
-adb shell dumpsys activity activities | grep mLockTaskModeState
-# Alleen als de klok nog PINNED is en je Fully wilt verlaten
-adb shell am task lock stop
-```
-
-Alleen bij een oude configuratie met PINNED kun je na het herstellen van aanrakingen op de A10 ook vanaf onder omhoog vegen en Terug en Overzicht tegelijk vasthouden. Herstarten is de nooduitgang. Kopieer oude Mac-snelkoppelingen niet blind naar een volgende tablet. Die bevatten het serienummer van het eerste apparaat.
-
-## 6. Website en automatische publicatie
+## 5. Website en automatische publicatie
 
 De openbare repository **gvdkooij/kooijklok.nl** is de bron. Wijzig `index.php` voor de opmaak. De klok gebruikt de lokale tijd van de tablet. De dagdelen beginnen om 00.00, 06.00, 12.00 en 18.00 uur. De gekoppelde tablet leest het bericht via de afgeschermde API. Gebruik Beheer → Scherm voor wijzigingen. Houd bericht.json leeg voor oude clients.
 
-Publiceer geen privéberichten, wachtwoorden, sleutels, serienummers of webhook-URL's. Ook de Git-geschiedenis is openbaar. Een push naar main werkt de server bij. Een reeds geopende pagina haalt een nieuw bericht zelf op, maar voor gewijzigde HTML moet je Fully herladen via **Goto Start URL** of de tablet herstarten en opnieuw vastzetten.
+Publiceer geen privéberichten, wachtwoorden, sleutels, serienummers of webhook-URL's. Ook de Git-geschiedenis is openbaar. Een push naar main werkt de server bij. Een reeds geopende pagina haalt een nieuw bericht zelf op, maar voor gewijzigde HTML kies je **Beheer → Tablet → Klok vernieuwen**.
 
 ### Privégegevens beschermen
 
 In de Nginx-serverconfiguratie voor dit domein moet **vóór ingebruikname of herstel** de regel `location ^~ /klok-prive/ { return 403; }` staan. Test dat een anonieme aanvraag naar zowel /klok-prive/account.json als /klok-prive/proef.jpg HTTP 403 oplevert. De API geeft zonder sessie 401 voor state, view, calendar, photo en signals. Activeer PHP 8.4 en controleer HTTPS. Zet nooit een kopie van klok-prive in Git of in een openbare back-up. Maak afzonderlijke beveiligde back-ups van deze map, ook vóór wijzigingen aan de serverkoppeling. Gebruik geen opruimcommando dat genegeerde bestanden verwijdert. Bij herstel zet je de bestaande privémap terug. De eenmalige inrichting is al uitgevoerd.
 
-Voor een zichtbare liveverbinding via WebRTC opent de aanwezige bevoegde verzorger op de zender Chrome met **Beheer → Babyfoon**. Eerst toestemming en eventuele zorgafspraken regelen. Start lokaal en houd de pagina open. Verbind als kijker via een aparte beheersessie. Geen automatische start, geen opnames. Geen garantie op bereik buiten het eigen netwerk. Na gebruik stoppen, uitloggen, Fully openen en stap 4 herhalen.
 
 ### Alleen bij herstel van de serverkoppeling
 
@@ -206,85 +117,3 @@ done
 ```
 
 Bij `dubious ownership` controleer je de uitvoerende gebruiker. Schakel de Git-eigenaarscontrole niet globaal uit. Bij een conflict eerst de lokale wijzigingen onderzoeken. Gebruik geen geforceerde reset. Na een correctie kun je dezelfde push via **Recent Deliveries → Redeliver** opnieuw aanbieden.
-
-## Broncode van de tijdelijke aanraakblokkering
-
-De bouwstap hierboven haalt dit C-blok uit het document. Bewaar precies één C-blok. De kernel geeft de sensor vrij zodra het proces stopt.
-
-```c
-#include <linux/input.h>
-#include <fcntl.h>
-#include <unistd.h>
-#include <stdio.h>
-#include <string.h>
-#include <sys/ioctl.h>
-#include <time.h>
-
-struct gesture {int next,prev; long long last;};
-static int toggle(struct gesture *g,int key,long long ms){
- if(key==g->prev)return 0;
- g->prev=key;
- if(!key)return 0;
- if(ms-g->last>1700)g->next=0;
- g->last=ms;
- int want=g->next%2?KEY_VOLUMEDOWN:KEY_VOLUMEUP;
- if(key!=want){g->next=key==KEY_VOLUMEUP;return 0;}
- if(++g->next<6)return 0;
- g->next=0;return 1;
-}
-#ifdef TEST
-#include <assert.h>
-int main(void){
- struct gesture g={0};
- for(int cycle=0;cycle<2;cycle++)for(int i=0;i<6;i++){
-  int key=i%2?KEY_VOLUMEDOWN:KEY_VOLUMEUP;
-  assert(toggle(&g,key,cycle*5000+i*500)==(i==5));
-  assert(!toggle(&g,key,cycle*5000+i*500+100));
-  assert(!toggle(&g,0,cycle*5000+i*500+200));
- }
- for(int i=0;i<12;i++){
-  assert(!toggle(&g,i%2?KEY_VOLUMEDOWN:KEY_VOLUMEUP,12000+i*2000));
-  toggle(&g,0,12100+i*2000);
- }
- puts("OK");
-}
-#else
-static int device(const char *target){
- char path[64],name[128];
- for(int i=0;i<32;i++){
-   snprintf(path,sizeof path,"/dev/input/event%d",i);
-   int fd=open(path,O_RDONLY|O_CLOEXEC);
-   if(fd<0)continue;
-   if(ioctl(fd,EVIOCGNAME(sizeof name),name)>0 && !strcmp(name,target))return fd;
-   close(fd);
- }
- return -1;
-}
-static int button(int fd){
- unsigned char bits[KEY_MAX/8+1]={0};
- if(ioctl(fd,EVIOCGKEY(sizeof bits),bits)<0)return -1;
- int a=bits[KEY_VOLUMEUP/8]&(1<<(KEY_VOLUMEUP%8));
- int b=bits[KEY_VOLUMEDOWN/8]&(1<<(KEY_VOLUMEDOWN%8));
- return a&&b?1:a?KEY_VOLUMEUP:b?KEY_VOLUMEDOWN:0;
-}
-int main(int argc,char **argv){
- int touch=device("gslX680"),keys=device("sunxi-keyboard");
- if(touch<0||keys<0||button(keys)<0){puts("Sensor of volumeknoppen niet beschikbaar");return 1;}
- if(argc!=2||strcmp(argv[1],"clock"))return 0;
- int locked=1;
- if(ioctl(touch,EVIOCGRAB,locked)<0)return 2;
- struct gesture g={0};
- for(;;){
-   struct timespec t;
-   clock_gettime(CLOCK_MONOTONIC,&t);
-   int k=button(keys);
-   if(k<0)return 3;
-   if(toggle(&g,k,t.tv_sec*1000LL+t.tv_nsec/1000000)){
-     locked=!locked;
-     if(ioctl(touch,EVIOCGRAB,locked)<0)return 4;
-   }
-   usleep(30000);
- }
-}
-#endif
-```

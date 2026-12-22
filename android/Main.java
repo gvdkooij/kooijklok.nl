@@ -1,0 +1,232 @@
+package nl.kooijklok.app;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.*;
+import android.media.*;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.util.*;
+import java.io.*;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import java.util.concurrent.*;
+import org.json.*;
+
+public class Main extends Activity {
+ static final String BASE="https://kooijklok.nl/";
+ final Handler h=new Handler(Looper.getMainLooper());
+ final ExecutorService io=Executors.newSingleThreadExecutor();
+ SharedPreferences prefs;
+ FrameLayout root;
+ WebView clock,cam;
+ TextView fallback,black;
+ Button stop;
+ AudioManager audio;
+ String key="",showing="clock";
+ boolean locked=true,front,night,loaded,busy,allowed;
+ long last,attempt,next;
+ int taps;
+ AlertDialog menu;
+ EditText pin;
+ Button link;
+ public void onCreate(Bundle b){
+  super.onCreate(b);
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  audio=getSystemService(AudioManager.class);
+  prefs=getSharedPreferences("clock",0);
+  root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
+  key=prefs.getString("key","");
+  if(key.isEmpty())pair();else launch();
+  tick.run();
+ }
+ void immerse(){
+  WindowInsetsController c=getWindow().getInsetsController();
+  if(c!=null){c.setSystemBarsBehavior(2);c.hide(WindowInsets.Type.systemBars());}
+ }
+ public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)immerse();else Edges.set(false);}
+ protected void onResume(){super.onResume();front=true;immerse();}
+ protected void onPause(){front=false;Edges.set(false);end();super.onPause();}
+ protected void onDestroy(){h.removeCallbacksAndMessages(null);io.shutdownNow();if(clock!=null)clock.destroy();super.onDestroy();}
+ public void onBackPressed(){if(cam!=null)end();else if(!locked||key.isEmpty())options();}
+ public boolean dispatchTouchEvent(MotionEvent e){
+  if(clock!=null&&((cam==null&&locked)||(cam!=null&&(e.getY()>dp(76)||e.getX()<root.getWidth()-dp(176))))){immerse();return true;}
+  return super.dispatchTouchEvent(e);
+ }
+ public boolean dispatchKeyEvent(KeyEvent e){
+  int k=e.getKeyCode();
+  if(k!=24&&k!=25)return super.dispatchKeyEvent(e);
+  if(e.getAction()==0&&e.getRepeatCount()==0){
+   long n=SystemClock.elapsedRealtime();
+   if(n-last>1800)taps=0;
+   last=n;taps=k==24+taps%2?taps+1:(k==24?1:0);
+   if(taps==6){
+    taps=0;locked=!locked;
+    if(!locked){Edges.set(false);options();}else immerse();
+   }
+  }
+  return true;
+ }
+ void options(){
+  if(menu!=null&&menu.isShowing())return;
+  menu=new AlertDialog.Builder(this).setTitle("Kooijklok · beheer")
+   .setItems(new String[]{"Aanraking blokkeren","Babyfoon starten…","Klok vernieuwen","Startscherm kiezen","Android-instellingen"},(d,i)->{
+    if(i==0)locked=true;
+    if(i==1&&clock!=null&&!night&&cam==null)confirm();
+    if(i==2&&clock!=null)refresh();
+    if(i>=3)try{startActivity(new Intent(i==3?"android.settings.HOME_SETTINGS":"android.settings.SETTINGS"));}catch(Exception ignored){}
+   }).setNegativeButton("Terug",null).show();
+  menu.setOnKeyListener((d,k,e)->{if(k!=24&&k!=25)return false;dispatchKeyEvent(e);if(locked)d.dismiss();return true;});
+ }
+ TextView label(String t,int size){
+  TextView v=new TextView(this);v.setText(t);v.setTextColor(Color.WHITE);v.setTextSize(size);v.setGravity(17);v.setBackgroundColor(Color.BLACK);return v;
+ }
+ void pair(){
+  LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setGravity(17);
+  box.addView(label("Kooijklok",40));
+  box.addView(label("Open kooijklok.nl/beheer op je telefoon.\nKies Tablet → Koppelcode maken.",20));
+  pin=new EditText(this);pin.setHint("8 cijfers");pin.setInputType(2);pin.setGravity(17);box.addView(pin,420,-2);
+  link=new Button(this);link.setText("Koppelen");box.addView(link);
+  link.setOnClickListener(v->{
+   String p=pin.getText().toString();if(!p.matches("[0-9]{8}")){pin.setError("Vul 8 cijfers in");return;}
+   link.setEnabled(false);io.execute(()->{
+    try{
+     String token=request("link",new JSONObject().put("pin",p)).getString("token");
+     if(!token.matches("[a-f0-9]{64}"))throw new IOException();
+     prefs.edit().putString("key",token).commit();
+     runOnUiThread(()->{if(!isDestroyed()){key=token;launch();}});
+    }catch(Exception ex){runOnUiThread(()->{link.setEnabled(true);pin.setError("Controleer wifi en koppelcode");});}
+   });
+  });root.addView(box);
+ }
+ JSONObject request(String op,JSONObject b)throws Exception{
+  HttpsURLConnection c=(HttpsURLConnection)new URL(BASE+"api.php?do=tablet-"+op).openConnection();
+  try{
+   c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setInstanceFollowRedirects(false);
+   c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-Klok","1");
+   if(!key.isEmpty())c.setRequestProperty("Cookie","__Host-klok="+key);
+   try(OutputStream o=c.getOutputStream()){o.write(b.toString().getBytes("UTF-8"));}
+   if(c.getResponseCode()==401)return new JSONObject().put("revoked",true);
+   try(Scanner r=new Scanner(c.getInputStream(),"UTF-8")){return new JSONObject(r.useDelimiter("\\A").next());}
+  }finally{c.disconnect();}
+ }
+ WebView browser(){
+  WebView w=new WebView(this);w.setBackgroundColor(Color.BLACK);WebSettings s=w.getSettings();
+  s.setUserAgentString(s.getUserAgentString()+" KooijklokApp/1");s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMediaPlaybackRequiresUserGesture(false);
+  w.setWebViewClient(new WebViewClient(){
+   public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return r.isForMainFrame()&&!r.getUrl().toString().equals(w==clock?BASE:BASE+"baby.php");}
+   public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError e){if(w==clock&&r.isForMainFrame())offline();}
+   public void onReceivedHttpError(WebView w,WebResourceRequest r,WebResourceResponse e){if(w==clock&&r.isForMainFrame())offline();}
+   public void onPageFinished(WebView w,String url){
+    if(w==clock&&BASE.equals(url))w.evaluateJavascript("!!document.body?.children.length && !document.querySelector('#main-frame-error')",v->{
+     if(w==clock&&"true".equals(v)){loaded=true;fallback.setVisibility(8);}
+    });
+   }
+  });return w;
+ }
+ void offline(){loaded=false;fallback.setVisibility(0);}
+ void launch(){
+  root.removeAllViews();locked=true;clock=browser();root.addView(clock);
+  fallback=label("",48);root.addView(fallback);black=label("",1);root.addView(black);black.setVisibility(8);
+  attempt=System.currentTimeMillis();
+  CookieManager.getInstance().setCookie(BASE,"__Host-klok="+key+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000",ok->{CookieManager.getInstance().flush();refresh();});
+ }
+ void refresh(){attempt=System.currentTimeMillis();clock.loadUrl(BASE);}
+ void confirm(){
+  new AlertDialog.Builder(this).setTitle("Babyfoon starten?")
+   .setMessage("Een beheerder kan live meekijken, luisteren en terugpraten. Start alleen met passende toestemming en zorgafspraken. Stop bij verzet. Geen opname door de app.")
+   .setNegativeButton("Annuleren",null).setPositiveButton("Ik heb toestemming",(d,i)->{
+    allowed=true;String[] perms={"android.permission.CAMERA","android.permission.RECORD_AUDIO"};
+    if(checkSelfPermission(perms[0])+checkSelfPermission(perms[1])==0)startCamera();
+    else requestPermissions(perms,7);
+   }).show();
+ }
+ public void onRequestPermissionsResult(int code,String[] p,int[] g){
+  super.onRequestPermissionsResult(code,p,g);
+  if(code==7&&g.length==2&&g[0]+g[1]==0)h.postDelayed(()->{if(front&&hasWindowFocus()){allowed=true;startCamera();}},500);
+ }
+ int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ void startCamera(){
+  if(!allowed||!front||night||cam!=null||clock==null)return;
+  locked=true;cam=browser();
+  cam.setWebChromeClient(new WebChromeClient(){
+   public void onPermissionRequest(PermissionRequest r){
+    if(!allowed||!front||cam==null||!BASE.equals(r.getOrigin().toString().replaceFirst("/$","")+"/")){r.deny();return;}
+    for(String x:r.getResources())if(!x.equals(r.RESOURCE_VIDEO_CAPTURE)&&!x.equals(r.RESOURCE_AUDIO_CAPTURE)){r.deny();return;}
+    r.grant(r.getResources());
+   }
+  });
+  root.addView(cam,new FrameLayout.LayoutParams(-1,dp(76)));
+  stop=new Button(this);stop.setText("STOP BABYFOON");stop.setBackgroundColor(0xffa82024);stop.setTextColor(-1);stop.setOnClickListener(v->end());
+  root.addView(stop,new FrameLayout.LayoutParams(dp(176),dp(76),Gravity.RIGHT));
+  cam.loadUrl(BASE+"baby.php");
+ }
+ void end(){
+  allowed=false;if(cam==null)return;
+  root.removeView(stop);root.removeView(cam);cam.destroy();cam=null;stop=null;
+ }
+ WindowManager.LayoutParams resetBrightness(){WindowManager.LayoutParams p=getWindow().getAttributes();p.screenBrightness=-1;return p;}
+ void apply(JSONObject r){
+  if(r.optBoolean("revoked")){
+   Edges.set(false);end();prefs.edit().clear().apply();key="";root.removeAllViews();clock.destroy();clock=null;getWindow().setAttributes(resetBrightness());
+   CookieManager.getInstance().removeAllCookies(null);pair();return;
+  }
+  JSONObject n=r.optJSONObject("night");
+  if(n!=null)prefs.edit().putBoolean("on",n.optBoolean("on")).putString("start",n.optString("start")).putString("end",n.optString("end")).apply();
+  JSONArray q=r.optJSONArray("commands");
+  for(int i=0;q!=null&&i<q.length();i++){
+   JSONObject cmd=q.optJSONObject(i);int v=Math.max(0,Math.min(100,cmd.optInt("value")));
+   String op=cmd.optString("op");
+   switch(op){
+    case "reload":refresh();break;
+    case "lock":case "unlock":locked=op.equals("lock");if(locked&&menu!=null)menu.dismiss();break;
+    case "auto":case "dark":case "wake":prefs.edit().putString("mode",op).apply();break;
+    case "brightness":prefs.edit().putInt("light",Math.max(1,v)).apply();break;
+    case "volume":audio.setStreamVolume(3,Math.round(v*audio.getStreamMaxVolume(3)/100f),0);break;
+    case "sound":if(front){ToneGenerator t=new ToneGenerator(3,65);t.startTone(ToneGenerator.TONE_PROP_BEEP2,700);h.postDelayed(t::release,1000);}break;
+   }
+  }
+ }
+ void pulse(){
+  busy=true;
+  BatteryManager bat=getSystemService(BatteryManager.class);
+  JSONObject data=new JSONObject();
+  try{
+   data.put("battery",bat.getIntProperty(4)).put("charging",bat.isCharging()).put("locked",locked)
+    .put("volume",audio.getStreamVolume(3)*100/Math.max(1,audio.getStreamMaxVolume(3))).put("brightness",prefs.getInt("light",75))
+    .put("mode",prefs.getString("mode","auto")).put("screen",!front?"background":night?"night":!loaded?"offline":showing).put("baby",cam!=null);
+  }catch(Exception ignored){}
+  io.execute(()->{
+   JSONObject result=null;try{result=request("pulse",data);}catch(Exception ignored){}
+   JSONObject r=result;
+   runOnUiThread(()->{busy=false;if(!isDestroyed()&&r!=null&&clock!=null)apply(r);});
+  });
+ }
+ final Runnable tick=new Runnable(){
+  public void run(){
+   h.postDelayed(this,1000);if(clock==null)return;
+   java.time.ZonedDateTime now=java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Amsterdam"));
+   String time=now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+   String a=prefs.getString("start","22:00"),b=prefs.getString("end","07:00"),m=prefs.getString("mode","auto");
+   boolean after=time.compareTo(a)>=0,before=time.compareTo(b)<0;
+   night=m.equals("dark")||m.equals("auto")&&prefs.getBoolean("on",false)&&(a.compareTo(b)>0?after||before:after&&before);
+   if(night)end();
+   black.setVisibility(night?0:8);
+   WindowManager.LayoutParams p=getWindow().getAttributes();float light=night?0f:prefs.getInt("light",75)/100f;
+   if(p.screenBrightness!=light){p.screenBrightness=light;getWindow().setAttributes(p);}
+   long t=System.currentTimeMillis();
+   if(!loaded){
+    fallback.setText(time+"\n"+now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy",new Locale("nl","NL"))));
+    if(t-attempt>30000||t<attempt)refresh();
+   }
+   Edges.set(front&&hasWindowFocus()&&locked&&cam==null);if(front&&hasWindowFocus())immerse();
+   if(!busy&&SystemClock.elapsedRealtime()>=next){next=SystemClock.elapsedRealtime()+10000;
+    if(loaded&&front&&!night)clock.evaluateJavascript(
+     "(()=>{const visible=s=>document.querySelector(s+':not([hidden])');return visible('#arrival')?(visible('#arrival.near')?'alert':visible('#tripMap')?'map':'taxi'):visible('#picture')?'photo':visible('header')?'message':'clock'})()",
+     value->{if(clock!=null&&!isDestroyed()){showing=value.replace("\"","");pulse();}});
+    else pulse();}
+  }
+ };
+}
