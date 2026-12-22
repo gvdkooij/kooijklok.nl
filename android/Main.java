@@ -52,7 +52,7 @@ public class Main extends Activity {
  protected void onDestroy(){h.removeCallbacksAndMessages(null);io.shutdownNow();if(clock!=null)clock.destroy();super.onDestroy();}
  public void onBackPressed(){if(cam!=null)end();else if(!locked||key.isEmpty())options();}
  public boolean dispatchTouchEvent(MotionEvent e){
-  if(clock!=null&&((cam==null&&locked)||(cam!=null&&(e.getY()>dp(76)||e.getX()<root.getWidth()-dp(176))))){immerse();return true;}
+  if(clock!=null&&((cam==null&&locked)||(cam!=null&&(e.getY()<stop.getTop()||e.getY()>stop.getBottom()||e.getX()<stop.getLeft()||e.getX()>stop.getRight())))){immerse();return true;}
   return super.dispatchTouchEvent(e);
  }
  public boolean dispatchKeyEvent(KeyEvent e){
@@ -114,7 +114,7 @@ public class Main extends Activity {
  }
  WebView browser(){
   WebView w=new WebView(this);w.setBackgroundColor(Color.BLACK);WebSettings s=w.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" KooijklokApp/1");s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMediaPlaybackRequiresUserGesture(false);
+  s.setUserAgentString(s.getUserAgentString()+" KooijklokApp/1.4");s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMediaPlaybackRequiresUserGesture(false);
   w.setWebViewClient(new WebViewClient(){
    public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return r.isForMainFrame()&&!r.getUrl().toString().equals(w==clock?BASE:BASE+"baby.php");}
    public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError e){if(w==clock&&r.isForMainFrame())offline();}
@@ -167,7 +167,22 @@ public class Main extends Activity {
   endAt=SystemClock.elapsedRealtime()+duration;
   h.postDelayed(stopSession,duration);
   final WebView session=cam;
+  cam.setBackgroundColor(Color.TRANSPARENT);
   cam.setWebChromeClient(new WebChromeClient(){
+   @Override public void onReceivedTitle(WebView view,String title){
+    if(cam!=session||careMinutes==0||stop==null)return;
+    boolean idle="Kooijklok-wacht".equals(title);
+    String until=java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Amsterdam"))
+     .plusSeconds(Math.max(0,endAt-SystemClock.elapsedRealtime())/1000)
+     .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+    stop.setAllCaps(false);
+    stop.setText(idle?"Zorgmodus · "+until+"\nStoppen":"STOP GELUID");
+    stop.setTextSize(idle?13:15);
+    stop.setPadding(0,0,0,0);
+    stop.setBackgroundColor(idle?0xff263744:0xffa82024);
+    stop.setLayoutParams(new FrameLayout.LayoutParams(dp(idle?132:176),dp(idle?48:76),
+     Gravity.RIGHT|(idle?Gravity.BOTTOM:Gravity.TOP)));
+   }
    public void onPermissionRequest(PermissionRequest r){
     if(!allowed||!front||cam!=session||SystemClock.elapsedRealtime()>=endAt||!BASE.equals(r.getOrigin().toString().replaceFirst("/$","")+"/")){r.deny();return;}
     for(String x:r.getResources())if(!x.equals(r.RESOURCE_AUDIO_CAPTURE)&&(careMinutes>0||!x.equals(r.RESOURCE_VIDEO_CAPTURE))){r.deny();return;}

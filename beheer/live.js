@@ -32,10 +32,16 @@ export function monitor(body,api,toast,tablet=false){
    ready.textContent=v.id?(v.audioOnly?'Zorgmodus':'Beeld en geluid')+' beschikbaar tot '+time(v.limit):'Geen actieve sessie op de tablet'
   }catch{if(!disposed&&!active){ready.textContent='Geen verbinding met de server';watch.disabled=true}}
  }
+ function standby(idle){
+  if(!tablet||!minutes||!navigator.userAgent.includes('KooijklokApp/1.4'))return
+  document.body.classList.toggle('zorgwacht',idle)
+  document.title=idle?'Kooijklok-wacht':'Kooijklok-actief'
+ }
  function muteHost(){
   if(host&&audioOnly){
    stream?.getAudioTracks().forEach(t=>t.enabled=false)
-   status.textContent='Zorgmodus tot '+until+' · niemand luistert'
+   standby(true)
+   status.textContent=document.body.classList.contains('zorgwacht')?'':'Zorgmodus tot '+until+' · niemand luistert'
   }
  }
  const talk=el('talk'),speaker=new Audio()
@@ -70,7 +76,7 @@ export function monitor(body,api,toast,tablet=false){
   if(host&&id)signal('close').catch(()=>{})
   id=viewer=stream=pc=null;host=false;video.srcObject=null;video.hidden=end.hidden=true
   check.checked=false;check.disabled=false;send.disabled=true;watch.disabled=true;end.textContent='Verbinding stoppen'
-  status.className='';status.textContent=note;checkReady()
+  standby(false);status.className='';status.textContent=note;checkReady()
  }
  let reconnect=false,attempts=0
  function lost(){
@@ -92,6 +98,7 @@ export function monitor(body,api,toast,tablet=false){
     attempts=0;clearTimeout(deadline)
     if(!host&&talk)talk.hidden=false
     if(host&&audioOnly){
+     standby(false)
      status.textContent='Microfoon aan · iemand luistert · tot '+until
      stream.getAudioTracks().forEach(t=>t.enabled=true)
     }else status.textContent=host?'Camera en microfoon aan · iemand kijkt live mee':'Live verbonden · gebruik de speler voor geluid'
