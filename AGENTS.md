@@ -70,6 +70,12 @@ adb shell dumpsys accessibility | grep -E 'Bound services:|Enabled services:'
 - Controleer in **Beheer → Tablet** de actuele status, acculading en blokkering. Kies **Rooster volgen**. In **Beheer → Scherm** bepaalt de beheerder of het nachtinterval actief is. Behoud de gekozen tijden en aan/uit-instelling. Bij deze installatie stond het rooster uit met 22.00–07.00 als opgeslagen tijden. Overdag blijft de klok wakker. De nachtstand toont zwart op minimale helderheid en laat het paneel technisch aan.
 - Test de babyfoon uitsluitend met passende toestemming en zorgafspraken. Start lokaal via het volumemenu. Kies daarna op de telefoon **Beheer → Babyfoon → Meekijken**. De rode stopknop blijft bereikbaar. De sessie stopt bij het verlaten van de app of bij nachtstand. Er is geen automatische camerastart.
 
+### Zorgmodus met alleen geluid (versie 1.2)
+
+Start uitsluitend op de tablet met de volumereeks, kies **Babyfoon starten → Alleen geluid** en kies 5 of 30 minuten of 1, 2, 4 of 8 uur. Bevestig ter plaatse met passende toestemming en zorgafspraken. Sta alleen de microfoon toe tijdens gebruik. Bij deze keuze wordt cameratoegang geweigerd. De sessie start nooit vanzelf bij het opstarten.
+
+Open op een ander apparaat **Beheer → Babyfoon → Luisteren**. Gebruik **Terugpraten** als je je eigen microfoon wilt inschakelen. **Verbinding stoppen** stopt het luisteren en laat de lokale sessie beschikbaar. Zolang niemand is verbonden blijft de audiotrack gedempt. De rode knop **Stop geluid** op de tablet beëindigt de hele sessie. Controleer bij de installatie ook de eindtijd en het opnieuw verbinden. Verbindingsverlies wordt op de geopende beheerpagina gemeld. Bij langdurige storing kan opnieuw starten op de tablet nodig zijn. Dit is geen alarmsysteem.
+
 ### Voorvertoning in Beheer
 
 Vanaf appversie 1.1 toont **Beheer → Tablet** een afbeelding van het klokvenster zodra het tabblad zichtbaar is. Wacht bij de eerste keer tot circa 15 seconden. Controleer of het ontvangsttijdstip vervolgens om de paar seconden verandert en of **Vergroten** werkt. De app tekent uitsluitend het eigen klokvenster. Bij nachtstand, babyfoon of verlies van focus zie je een statusmelding. Hiervoor is geen Android-schermdeling nodig.

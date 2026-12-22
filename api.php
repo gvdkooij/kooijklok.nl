@@ -278,15 +278,23 @@ switch($action){
   foreach($s['rules'] as $rid=>$r)if($r['album']===$id||$r['photo']===$id)unset($s['rules'][$rid]);break;
  case 'signals':case 'signal':
   $v=getj('live.json');
-  if(($v['expires']??0)<$now){$v=[];@unlink(DIR.'live.json');}
+  if(($v['expires']??0)<=$now){$v=[];@unlink(DIR.'live.json');}
   if($action==='signals'){if($sender&&($v['host']??'')!==$session)fail('Geen eigen sessie.',403);unset($v['host'],$v['guest']);out($v);}
   $op=$b['op'];$id=$b['id']??'';
-  if($op==='open'){$v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+28800];}
+  if($op==='open'){
+   $minutes=$b['minutes']??0;
+   if(!in_array($minutes,[0,5,30,60,120,240,480],true)||($minutes&&!$sender))fail('Ongeldige sessie.',403);
+   $v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+($minutes?:480)*60,'audioOnly'=>$minutes>0];
+  }
   elseif(!$v||$id!==$v['id'])fail('Sessie afgelopen.',409);
   elseif(in_array($op,['close','pulse','offer'],true)&&$v['host']!==$session)fail('Alleen de zender kan dit wijzigen.',403);
   elseif($op==='answer'&&($v['guest']??null)!==$session)fail('Geen kijker.',403);
   elseif($op==='close'){$v=[];}
   elseif($op==='pulse'){$v['expires']=min($v['limit'],$now+40);}
+  elseif($op==='leave'){
+   if(($v['guest']??null)!==$session||!isset($v['viewer'])||$v['viewer']!==($b['viewer']??''))fail('Geen actieve verbinding.',403);
+   unset($v['guest'],$v['viewer'],$v['offer'],$v['answer']);
+  }
   elseif($op==='watch'){$v['guest']=$session;$v['viewer']=shortid();unset($v['offer'],$v['answer']);}
   elseif(in_array($op,['offer','answer'],true)&&isset($v['viewer'])&&$b['viewer']===$v['viewer']){
    if(strlen($b['sdp'])>100000)fail('Te veel gegevens.');

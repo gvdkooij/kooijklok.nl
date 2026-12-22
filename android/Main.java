@@ -134,37 +134,53 @@ public class Main extends Activity {
   CookieManager.getInstance().setCookie(BASE,"__Host-klok="+key+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000",ok->{CookieManager.getInstance().flush();refresh();});
  }
  void refresh(){attempt=System.currentTimeMillis();clock.loadUrl(BASE);}
+ int careMinutes;
+ long endAt;
+ final Runnable stopSession=()->end();
  void confirm(){
-  new AlertDialog.Builder(this).setTitle("Babyfoon starten?")
-   .setMessage("Een beheerder kan live meekijken, luisteren en terugpraten. Start alleen met passende toestemming en zorgafspraken. Stop bij verzet. Geen opname door de app.")
+  new AlertDialog.Builder(this).setTitle("Babyfoon · kies de duur")
+   .setItems(new String[]{"Alleen geluid · 5 minuten","Alleen geluid · 30 minuten","Alleen geluid · 1 uur","Alleen geluid · 2 uur","Alleen geluid · 4 uur","Alleen geluid · 8 uur","Beeld en geluid · maximaal 8 uur"},(d,i)->approve(new int[]{5,30,60,120,240,480,0}[i]))
+   .setNegativeButton("Annuleren",null).show();
+ }
+ void approve(int minutes){
+  careMinutes=minutes;
+  String notice=minutes>0?"De beheerder kan "+minutes+" minuten lang herhaaldelijk luisteren en terugpraten. De camera blijft uit. De rode knop stopt de sessie. ":"De beheerder kan live meekijken, luisteren en terugpraten. ";
+  new AlertDialog.Builder(this).setTitle(minutes>0?"Zorgmodus starten?":"Beeld en geluid starten?")
+   .setMessage(notice+"Start alleen met passende toestemming en zorgafspraken. Stop bij verzet. De app neemt niets op.")
    .setNegativeButton("Annuleren",null).setPositiveButton("Ik heb toestemming",(d,i)->{
-    allowed=true;String[] perms={"android.permission.CAMERA","android.permission.RECORD_AUDIO"};
-    if(checkSelfPermission(perms[0])+checkSelfPermission(perms[1])==0)startCamera();
-    else requestPermissions(perms,7);
+    String[] perms=minutes>0?new String[]{"android.permission.RECORD_AUDIO"}:new String[]{"android.permission.CAMERA","android.permission.RECORD_AUDIO"};
+    for(String permission:perms)if(checkSelfPermission(permission)!=0){requestPermissions(perms,7);return;}
+    allowed=true;startCamera();
    }).show();
  }
  public void onRequestPermissionsResult(int code,String[] p,int[] g){
   super.onRequestPermissionsResult(code,p,g);
-  if(code==7&&g.length==2&&g[0]+g[1]==0)h.postDelayed(()->{if(front&&hasWindowFocus()){allowed=true;startCamera();}},500);
+  if(code!=7||g.length==0)return;
+  for(int result:g)if(result!=0){Toast.makeText(this,"Geen toegang. Babyfoon uit.",Toast.LENGTH_LONG).show();return;}
+  h.postDelayed(()->{if(front&&hasWindowFocus()){allowed=true;startCamera();}},500);
  }
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  void startCamera(){
   if(!allowed||!front||night||cam!=null||clock==null)return;
   locked=true;cam=browser();
+  long duration=(careMinutes>0?careMinutes:480)*60000L;
+  endAt=SystemClock.elapsedRealtime()+duration;
+  h.postDelayed(stopSession,duration);
+  final WebView session=cam;
   cam.setWebChromeClient(new WebChromeClient(){
    public void onPermissionRequest(PermissionRequest r){
-    if(!allowed||!front||cam==null||!BASE.equals(r.getOrigin().toString().replaceFirst("/$","")+"/")){r.deny();return;}
-    for(String x:r.getResources())if(!x.equals(r.RESOURCE_VIDEO_CAPTURE)&&!x.equals(r.RESOURCE_AUDIO_CAPTURE)){r.deny();return;}
+    if(!allowed||!front||cam!=session||SystemClock.elapsedRealtime()>=endAt||!BASE.equals(r.getOrigin().toString().replaceFirst("/$","")+"/")){r.deny();return;}
+    for(String x:r.getResources())if(!x.equals(r.RESOURCE_AUDIO_CAPTURE)&&(careMinutes>0||!x.equals(r.RESOURCE_VIDEO_CAPTURE))){r.deny();return;}
     r.grant(r.getResources());
    }
   });
   root.addView(cam,new FrameLayout.LayoutParams(-1,dp(76)));
-  stop=new Button(this);stop.setText("STOP BABYFOON");stop.setBackgroundColor(0xffa82024);stop.setTextColor(-1);stop.setOnClickListener(v->end());
+  stop=new Button(this);stop.setText(careMinutes>0?"STOP GELUID":"STOP BABYFOON");stop.setBackgroundColor(0xffa82024);stop.setTextColor(-1);stop.setOnClickListener(v->end());
   root.addView(stop,new FrameLayout.LayoutParams(dp(176),dp(76),Gravity.RIGHT));
-  cam.loadUrl(BASE+"baby.php");
+  cam.loadUrl(BASE+"baby.php"+(careMinutes>0?"#audio="+careMinutes:""));
  }
  void end(){
-  allowed=false;if(cam==null)return;
+  allowed=false;h.removeCallbacks(stopSession);if(cam==null)return;
   root.removeView(stop);root.removeView(cam);cam.destroy();cam=null;stop=null;
  }
  WindowManager.LayoutParams resetBrightness(){WindowManager.LayoutParams p=getWindow().getAttributes();p.screenBrightness=-1;return p;}
@@ -240,7 +256,7 @@ public class Main extends Activity {
    String a=prefs.getString("start","22:00"),b=prefs.getString("end","07:00"),m=prefs.getString("mode","auto");
    boolean after=time.compareTo(a)>=0,before=time.compareTo(b)<0;
    night=m.equals("dark")||m.equals("auto")&&prefs.getBoolean("on",false)&&(a.compareTo(b)>0?after||before:after&&before);
-   if(night)end();
+   if(night||cam!=null&&SystemClock.elapsedRealtime()>=endAt)end();
    black.setVisibility(night?0:8);
    WindowManager.LayoutParams p=getWindow().getAttributes();float light=night?0f:prefs.getInt("light",75)/100f;
    if(p.screenBrightness!=light){p.screenBrightness=light;getWindow().setAttributes(p);}
