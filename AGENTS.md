@@ -50,6 +50,10 @@ adb shell input keyevent KEYCODE_HOME
 5. Zet bij iedere nieuwe A10 en na een fabrieksreset de verlichting van het dock uit. Open **Instellingen → AI dock mode** en scrol naar **Other → Dock settings**. Zet de schakelaar bij **Light effects** op **Uit** (grijs, schuifje links). Laat **Screen saver** en de overige opties ongemoeid. Open **AI dock mode** opnieuw en controleer dat de schakelaar uit blijft.
 6. Ga terug naar Home. Vanaf versie 1.5 herstelt de blokkering automatisch bij het sluiten van het volumemenu, ook na Terug of na 30 seconden zonder keuze. Tijdens de zorgmodus blijven de randen geblokkeerd en blijft de zichtbare stopknop bedienbaar. Als extra stopmogelijkheid kun je in het volumemenu Babyfoon stoppen kiezen. De volumereeks opent bij vergrendeling het beheermenu. Dezelfde reeks sluit het menu en vergrendelt weer. Dit voorkomt onbedoelde aanrakingen. De volumereeks is geen geheim wachtwoord.
 
+### Opstartherstel vanaf versie 1.7
+
+Controleer of de klok na een herstart dag, datum en wijzers toont. De app toont lokaal de tijd en datum totdat de webpagina de dag, datum en minutenwijzer heeft ingevuld. Zolang dat niet lukt, probeert de app elke 15 seconden opnieuw te laden. Een zwart scherm met een klein Android-icoon gold in eerdere versies soms ten onrechte als geladen. Handmatig herstellen kan met + − + − + − en **Klok vernieuwen**.
+
 ### Automatisch docklicht vanaf versie 1.6
 
 Op de Caxilysh A10 met Android 14 stuurt de gekoppelde klok bij het herkennen van het dock het commando voor Light effects uit en herhaalt dit eenmalig na circa vijf seconden. Dit werkt via de normale fabrikanttoestemming `com.android.server.permission.POGO_PIN_SERVICE`. Bij een andere tablet eerst de ondersteuning controleren. De app stuurt op andere modellen geen dockcommando.

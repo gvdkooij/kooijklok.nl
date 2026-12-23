@@ -137,8 +137,10 @@ public class Main extends Activity {
    public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError e){if(w==clock&&r.isForMainFrame())offline();}
    public void onReceivedHttpError(WebView w,WebResourceRequest r,WebResourceResponse e){if(w==clock&&r.isForMainFrame())offline();}
    public void onPageFinished(WebView w,String url){
-    if(w==clock&&BASE.equals(url))w.evaluateJavascript("!!document.body?.children.length && !document.querySelector('#main-frame-error')",v->{
-     if(w==clock&&"true".equals(v)){loaded=true;fallback.setVisibility(8);}
+    if(w==clock&&BASE.equals(url))w.evaluateJavascript("!!(document.querySelector('#day')?.textContent && document.querySelector('#date')?.textContent && document.querySelector('#minute')?.hasAttribute('transform') && !document.documentElement.hidden)",v->{
+     if(w!=clock||isDestroyed())return;
+     if("true".equals(v)){loaded=true;fallback.setVisibility(8);}
+     else offline();
     });
    }
   });return w;
@@ -150,7 +152,7 @@ public class Main extends Activity {
   attempt=System.currentTimeMillis();
   CookieManager.getInstance().setCookie(BASE,"__Host-klok="+key+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000",ok->{CookieManager.getInstance().flush();refresh();});
  }
- void refresh(){attempt=System.currentTimeMillis();clock.loadUrl(BASE);}
+ void refresh(){offline();attempt=System.currentTimeMillis();clock.loadUrl(BASE);}
  int careMinutes;
  long endAt;
  final Runnable stopSession=()->end();
@@ -324,7 +326,7 @@ public class Main extends Activity {
    long t=System.currentTimeMillis();
    if(!loaded){
     fallback.setText(time+"\n"+now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy",new Locale("nl","NL"))));
-    if(t-attempt>30000||t<attempt)refresh();
+    if(t-attempt>=15000||t<attempt)refresh();
    }
    if(front)syncLock();
    if(!busy&&SystemClock.elapsedRealtime()>=next){next=SystemClock.elapsedRealtime()+10000;
