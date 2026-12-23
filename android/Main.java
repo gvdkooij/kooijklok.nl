@@ -280,9 +280,38 @@ public class Main extends Activity {
    runOnUiThread(()->{busy=false;if(!isDestroyed()&&r!=null&&clock!=null)apply(r);});
   });
  }
+ // Same off command as Caxilysh A10 Settings > AI dock mode > Light effects.
+ // Device-specific: never issue it on other hardware. Retry once after dock startup.
+ private static final String POGO="com.android.server.permission.POGO_PIN_SERVICE";
+ private final boolean a10="Caxilysh".equalsIgnoreCase(Build.BRAND)&&"A10".equals(Build.MODEL)
+    &&"A10".equals(Build.DEVICE)&&Build.VERSION.SDK_INT==34;
+ private long dockSince=-1;
+ private int sent;
+ private void checkDock(){
+  if(!a10||!front||sent<0)return;
+  try{
+   if(android.provider.Settings.System.getInt(getContentResolver(),"action_pogo_pin_connect_status",0)!=1){
+    dockSince=-1;sent=0;return;
+   }
+   long now=SystemClock.elapsedRealtime();
+   if(dockSince<0)dockSince=now;
+   if(sent>=2||(sent==1&&now-dockSince<5000))return;
+   if(checkSelfPermission(POGO)!=PackageManager.PERMISSION_GRANTED){sent=-1;return;}
+   Intent off=new Intent("action_pogo_pin_send_data").addFlags(0x00400000);
+   off.putExtra("cmd",new byte[]{0x01,0x11});
+   off.putExtra("body",new byte[]{0x02});
+   sendOrderedBroadcast(off,POGO);
+   sent++;
+   android.util.Log.i("KooijklokDock","Light off requested "+sent);
+  }catch(RuntimeException unavailable){
+   sent=-1;
+   android.util.Log.w("KooijklokDock","Dock control unavailable");
+  }
+ }
  final Runnable tick=new Runnable(){
   public void run(){
    h.postDelayed(this,1000);if(clock==null)return;
+   checkDock();
    java.time.ZonedDateTime now=java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Amsterdam"));
    String time=now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
    String a=prefs.getString("start","22:00"),b=prefs.getString("end","07:00"),m=prefs.getString("mode","auto");
