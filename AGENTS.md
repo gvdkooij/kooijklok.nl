@@ -50,6 +50,25 @@ adb shell input keyevent KEYCODE_HOME
 5. Zet bij iedere nieuwe A10 en na een fabrieksreset de verlichting van het dock uit. Open **Instellingen → AI dock mode** en scrol naar **Other → Dock settings**. Zet de schakelaar bij **Light effects** op **Uit** (grijs, schuifje links). Laat **Screen saver** en de overige opties ongemoeid. Open **AI dock mode** opnieuw en controleer dat de schakelaar uit blijft.
 6. Ga terug naar Home. Vanaf versie 1.5 herstelt de blokkering automatisch bij het sluiten van het volumemenu, ook na Terug of na 30 seconden zonder keuze. Tijdens de zorgmodus blijven de randen geblokkeerd en blijft de zichtbare stopknop bedienbaar. Als extra stopmogelijkheid kun je in het volumemenu Babyfoon stoppen kiezen. De volumereeks opent bij vergrendeling het beheermenu. Dezelfde reeks sluit het menu en vergrendelt weer. Dit voorkomt onbedoelde aanrakingen. De volumereeks is geen geheim wachtwoord.
 
+### Meldingen uit op iedere A10
+
+Stel dit in bij iedere installatie en na een fabrieksreset. Controleer het opnieuw na een update. Laat de klok, de randgebaren, de zorgmodus en de dockregeling actief. Verander het mediavolume niet.
+
+1. Zet onder **Settings → Notifications** meldingen op het vergrendelscherm, bubbels en meldingsstippen uit. Schakel appmeldingen uit waar Android dat toestaat.
+2. Zet **Do Not Disturb** aan tot handmatig uitschakelen. Kies **Display options for hidden notifications → No visuals or sound from notifications**. Controleer dat **Fully hidden** wordt weergegeven. Laat alleen alarmen en media door zodat klokgeluiden blijven werken.
+3. Met één A10 aan USB kun je de basisinstellingen ook vanaf de Mac toepassen. Controleer daarna altijd de visuele optie in stap 2.
+
+```sh
+adb shell settings put global heads_up_notifications_enabled 0
+adb shell settings put secure lock_screen_show_notifications 0
+adb shell settings put secure notification_badging 0
+adb shell settings put secure notification_bubbles 0
+adb shell cmd notification set_dnd alarms
+adb shell am start -a android.settings.ZEN_MODE_SETTINGS
+```
+
+Controleer na een herstart of **Niet storen** nog aanstaat en een gewone testmelding geen geluid, trilling, pop-up, pictogram of melding op het vergrendelscherm geeft. Android kan verplichte systeemwaarschuwingen blijven tonen. Laat noodwaarschuwingen en de privacy-indicatoren voor camera en microfoon ongemoeid.
+
 ### Opstartherstel vanaf versie 1.7
 
 Controleer of de klok na een herstart dag, datum en wijzers toont. De app toont lokaal de tijd en datum totdat de webpagina de dag, datum en minutenwijzer heeft ingevuld. Zolang dat niet lukt, probeert de app elke 15 seconden opnieuw te laden. Een zwart scherm met een klein Android-icoon gold in eerdere versies soms ten onrechte als geladen. Handmatig herstellen kan met + − + − + − en **Klok vernieuwen**.
