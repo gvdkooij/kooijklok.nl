@@ -23,6 +23,15 @@ sh android/build.sh
 
 Bij een afwijkende SDK-indeling kun je `ANDROID_JAR` en `BUILD_TOOLS` als absolute paden opgeven. Het script controleert de handtekening. Vergelijk de SHA-256 van het **certificaat** met `75b6f9086c2f1a50a8569c72dea645fa041e15fb24a4832f8fe2c33dc16bbfa6`. Stop bij een afwijking. Verwijder de bestaande app niet om een fout met de handtekening te verhelpen.
 
+### Ondertekening na een nieuwe Mac-installatie
+
+Bewaar de sleutel en het wachtwoordbestand buiten de repository en maak vóór ingebruikname een beveiligde back-up buiten de Mac. Controleer of de back-up terug te lezen is. Een APK bevat alleen het openbare certificaat. Een nieuwe privésleutel geeft geen toegang tot updates van eerder geïnstalleerde apps.
+
+- Bestaande installaties met de oorspronkelijke sleutel houden de hierboven genoemde certificaatvingerafdruk.
+- Voor nieuwe installaties is een afzonderlijke Kooijklok 1.8-build voorbereid met certificaat-SHA-256 `4d20203b99e571a54b1187934c86b513727aad415a5aa5f5f433a185719b76b7`. Gebruik deze alleen voor een nieuwe installatie of een update met hetzelfde certificaat. De ondertekende APK en sleutel staan buiten GitHub.
+- Vergelijk bij een update altijd eerst het certificaat van de geïnstalleerde APK met dat van de nieuwe APK. Stop bij verschil. Verwijder geen bestaande klok of koppeling zonder uitdrukkelijke toestemming.
+- Bij de geïntegreerde versie 1.8 regelt Kooijklok zelf het docklicht en, met toegang tot **Niet storen**, de meldingen. Test beide functies na installatie. Laat op oudere installaties een bestaande hulpapp **Docklicht uit** op **Allowed** staan totdat de ingebouwde regeling aantoonbaar werkt.
+
 ## 2. Installeren en koppelen
 
 1. Stel wifi, automatische datum en tijd en tijdzone **Europe/Amsterdam** in. Sluit een oplader aan voor continu gebruik. Activeer ontwikkelaarsopties door zeven keer op het buildnummer te tikken. Schakel USB-foutopsporing in en sta de vertrouwde computer op de ontgrendelde tablet toe.
@@ -76,6 +85,8 @@ Controleer of de klok na een herstart dag, datum en wijzers toont. De app toont 
 ### Automatisch docklicht vanaf versie 1.6
 
 Op de Caxilysh A10 met Android 14 stuurt de gekoppelde klok bij het herkennen van het dock het commando voor Light effects uit en herhaalt dit eenmalig na circa vijf seconden. Dit werkt via de normale fabrikanttoestemming `com.android.server.permission.POGO_PIN_SERVICE`. Bij een andere tablet eerst de ondersteuning controleren. De app stuurt op andere modellen geen dockcommando.
+
+Controleer ook bij terugkeer van de netvoeding terwijl USB aangesloten blijft. De geïntegreerde versie 1.8 reageert op wijzigingen van de voedingsbron, herhaalt het uitcommando na 1,5 en 5 seconden en stuurt het tijdens de dockverbinding iedere 30 seconden opnieuw. Een korte flits bij het inschakelen blijft mogelijk. Test bij voldoende acculading, zonder de klok geforceerd te stoppen.
 
 Controleer na een herstart het licht op het station zelf. Het Android-menu kan nog een oude stand tonen. De tablet kan het licht pas uitschakelen zodra de klok draait en het dock herkend wordt. Controleer met `adb shell logcat -d -s KooijklokDock:I` of de app het verzoek heeft verstuurd. Op de geteste firmware meldt PogoPinService in het statusbericht `030200fd` voor uit en `030100fe` voor aan. Gebruik bij problemen de handmatige schakelaar in stap 5 van sectie 3. Vermijd geforceerd stoppen van de app omdat dat de dienst voor randgebaren kan uitschakelen.
 
