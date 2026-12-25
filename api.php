@@ -111,6 +111,8 @@ if($action==='agent'){
  if(!hash_equals($a['agent'],digest($b['key']??'')))fail('Geen toegang.',403);
  touch(DIR.'agent-seen');out($s['night']);
 }
+require_once __DIR__.'/dock.php';
+if(str_starts_with($action,'dock-'))dockRequest($action,$a,$b,$s['night'],$now,$admin);
 if(str_starts_with($action,'tablet-'))require __DIR__.'/tablet-api.php';
 // The clock feed belongs only to the paired display. Admin sessions manage albums separately.
 if($action==='view'&&!$device)fail('Alleen beschikbaar op de gekoppelde tablet.',401);
@@ -165,6 +167,7 @@ switch($action){
  case 'rides':routeAdmin($b,$now,$a);
  case 'taxi-save':
   $config=taxiValidate($b);
+  if(array_key_exists('dockLed',$b)&&!is_bool($b['dockLed']))fail('Ongeldige ledinstelling.');
   $d=getj('ot-log.json');
   $distance=$d['fix']['distance']??null;
   if(is_numeric($distance)){
@@ -174,6 +177,7 @@ switch($action){
   }
   if($config!==taxiConfig())routeReset();
   savej('taxi.json',$config);
+  if(isset($b['dockLed']))savej('dock.json',['enabled'=>$b['dockLed']]);
   out(['taxi'=>$config]);
  case 'own-find':
   $q=label($b['q']??'',180);
@@ -207,7 +211,7 @@ switch($action){
   if($link&&!$link['connected']&&$link['until']<=$now){
    unset($a['owntracks']);savej('account.json',$a);$link=null;
   }
-  out(['rides'=>routeSummary($now),'care'=>getj('care.json'),'taxi'=>taxiConfig(),'log'=>array_diff_key(getj('ot-log.json'),['map'=>true]),'target'=>getj('ot-target.json'),'now'=>$now,'status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
+  out(['rides'=>routeSummary($now),'care'=>getj('care.json'),'taxi'=>taxiConfig()+['dockLed'=>!empty(getj('dock.json')['enabled'])],'log'=>array_diff_key(getj('ot-log.json'),['map'=>true]),'target'=>getj('ot-target.json'),'now'=>$now,'status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
  case 'own-start':
   if(isset($a['owntracks'])&&($a['owntracks']['connected']||$a['owntracks']['until']>$now))fail('Verbreek eerst de bestaande koppeling.',409);
   $secret=rtrim(strtr(base64_encode(random_bytes(18)),'+/','-_'),'=');

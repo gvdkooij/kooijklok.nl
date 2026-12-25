@@ -32,8 +32,9 @@ if($action==='tablet-pulse'){
     &&is_string($frame)&&strlen($frame)<=600000&&str_starts_with($frame,'/9j/')&&base64_decode($frame,true)!==false){
   $t['preview']=['id'=>shortid(),'jpeg'=>$frame];
  }
+ if(!empty($b['dockReady']))$t['ledSeen']=$now;
  $t['stats']=$stats;$t['seen']=$now;$t['queue']=[];savej('tablet.json',$t);
- out(['commands'=>$q,'night'=>$s['night'],'preview'=>$watch]);
+ out(['signal'=>!empty($b['dockReady'])?dockSignal($now,$a,$t,$s['night']):[],'commands'=>$q,'night'=>$s['night'],'preview'=>$watch]);
 }
 $age=$now-($t['seen']??0);
 if($action==='tablet-status'){

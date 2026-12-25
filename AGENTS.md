@@ -112,6 +112,12 @@ Controleer ook bij terugkeer van de netvoeding terwijl USB aangesloten blijft. D
 
 Controleer na een herstart het licht op het station zelf. Het Android-menu kan nog een oude stand tonen. De tablet kan het licht pas uitschakelen zodra de klok draait en het dock herkend wordt. Controleer met `adb shell logcat -d -s KooijklokDock:I` of de app het verzoek heeft verstuurd. Op de geteste firmware meldt PogoPinService in het statusbericht `030200fd` voor uit en `030100fe` voor aan. Gebruik bij problemen de handmatige schakelaar in stap 5 van sectie 3. Vermijd geforceerd stoppen van de app omdat dat de dienst voor randgebaren kan uitschakelen.
 
+### Blauwe dockled bij de taxi
+
+Ga naar **Beheer → OwnTracks → Taximelding**. Kies **Blauwe dockled bij ‘Taxi dichtbij’** en druk op **Taximelding opslaan**. De led gebruikt dezelfde afstand, tijdvakken en verse meting als het belsignaal. Een nieuwe aankomst geeft drie blauwe pulsen van twee seconden met telkens drie seconden pauze. De led blijft uit bij nachtstand, babyfoon en een offline klok. **Test dockled** vraagt alleen de drie pulsen aan, ook als het vinkje uitstaat. De test wijzigt geen ritgegevens. Controleer het dock zelf.
+
+De bestaande installatie met klok 1.7 gebruikt de gekoppelde hulpapp Docklicht uit 1.1. Die haalt uitsluitend een tijdelijk signaal op via HTTPS. De server bewaart de koppeling in klok-prive/dock-auth.json. Na vervanging van de gekoppelde klok vervalt die toegang. Voor nieuwe installaties met de geïntegreerde versie 1.8 loopt het signaal via tablet-pulse. Gebruik nooit twee actieve ledregelaars tegelijk. Zet voor een herinstallatie de sleutel en het wachtwoordbestand veilig apart.
+
 ## 4. Test na een echte herstart
 
 Controleer ook [draadloze ADB en Tailscale](#draadloze-adb-en-beheer-via-tailscale) voordat je de tablet op locatie achterlaat.

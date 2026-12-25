@@ -130,6 +130,10 @@ function taxiSettings(panel,config,api,run,toast,care){
  <small>Nederlandse tijd. Een eerdere eindtijd valt op de volgende dag.</small>
  <label>Waarschuwen bij minder dan (meter)<input type="number" inputmode="numeric" id="taxiMetres" min="1" max="100000" required></label>
  <small>De klok kleurt rood en speelt een belsignaal bij aankomst.</small>
+ <label class="row"><input type="checkbox" id="taxiLed"> Blauwe dockled bij ‘Taxi dichtbij’</label>
+ <small>Per aankomst drie keer 2 seconden aan en 3 seconden uit. De led blijft uit in de nachtstand en tijdens de babyfoon.</small>
+ <button type="button" class="soft" id="testLed">Test dockled · 3 pulsen</button>
+ <small>Test zonder bel of taxirit, ook als het lichtsignaal uitstaat. De test start binnen circa 10 seconden.</small>
  <button type="button" id="taxiSave">Taximelding opslaan</button>
  <div class="line stack"><h2>Vertrek van de dagopvang</h2>
  <strong id="careCurrent"></strong>
@@ -141,6 +145,11 @@ function taxiSettings(panel,config,api,run,toast,care){
  <label>Straal rond de dagopvang (meter)<input type="number" inputmode="numeric" required min="30" max="5000" id="radius"></label>
  <button type="button" id="careSave">Dagopvang opslaan</button>
  <button type="button" class="soft" id="removeCare">Dagopvang verwijderen</button></div>`
+ el('taxiLed').checked=!!config.dockLed
+ el('testLed').onclick=()=>run(async()=>{
+  await api('dock-test',{})
+  toast('Test aangevraagd. Kijk naar de blauwe led op het dock.')
+ })
  el('taxiEnabled').checked=config.enabled
  el('taxiMetres').value=config.metres
  const slots=el('slots')
@@ -164,7 +173,7 @@ function taxiSettings(panel,config,api,run,toast,care){
    return {days:Array.from(box.querySelectorAll(':checked'),x=>+x.value),start:start.value,end:end.value}
   })
   if(!el('taxiMetres').reportValidity())return
-  await api('taxi-save',{windows,enabled:el('taxiEnabled').checked,metres:+el('taxiMetres').value})
+  await api('taxi-save',{windows,dockLed:el('taxiLed').checked,enabled:el('taxiEnabled').checked,metres:+el('taxiMetres').value})
   toast('Taximelding opgeslagen')
  })
  let chosen

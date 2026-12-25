@@ -40,6 +40,7 @@ public class Main extends Activity {
   root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
   key=prefs.getString("key","");
   if(key.isEmpty())pair();else launch();
+  if(a10){taxiLed=new TaxiLed(this,this::setDock);watchPower();}
   tick.run();
  }
  void immerse(){
@@ -56,9 +57,9 @@ public class Main extends Activity {
   super.onWindowFocusChanged(f);
   if(f){syncLock();h.post(this::syncLock);}else Edges.set(false);
  }
- protected void onResume(){super.onResume();front=true;Edges.owner=this;syncLock();}
- protected void onPause(){front=false;if(Edges.owner==this){Edges.owner=null;Edges.set(false);}end();super.onPause();}
- protected void onDestroy(){h.removeCallbacksAndMessages(null);io.shutdownNow();if(clock!=null)clock.destroy();super.onDestroy();}
+ protected void onResume(){super.onResume();front=true;Edges.owner=this;syncLock();if(a10){quiet();restartDock();}}
+ protected void onPause(){if(a10)taxiLed.cancel();front=false;if(Edges.owner==this){Edges.owner=null;Edges.set(false);}end();super.onPause();}
+ protected void onDestroy(){if(watchingPower)unregisterReceiver(power);h.removeCallbacksAndMessages(null);io.shutdownNow();if(clock!=null)clock.destroy();super.onDestroy();}
  public void onBackPressed(){if(cam!=null)end();else if(!locked||key.isEmpty())options();}
  public boolean dispatchTouchEvent(MotionEvent e){
   if(clock!=null&&((cam==null&&locked)||(cam!=null&&(e.getY()<stop.getTop()||e.getY()>stop.getBottom()||e.getX()<stop.getLeft()||e.getX()>stop.getRight())))){immerse();return true;}
@@ -257,12 +258,14 @@ public class Main extends Activity {
   source.draw(canvas);
   return frame;
  }
+ private TaxiLed taxiLed;
  void pulse(){
+  long started=SystemClock.elapsedRealtime();
   busy=true;
   BatteryManager bat=getSystemService(BatteryManager.class);
   JSONObject data=new JSONObject();
   try{
-   data.put("previewCapable",true).put("focused",hasWindowFocus()).put("battery",bat.getIntProperty(4)).put("charging",bat.isCharging()).put("locked",locked)
+   data.put("dockReady",isDocked()).put("previewCapable",true).put("focused",hasWindowFocus()).put("battery",bat.getIntProperty(4)).put("charging",bat.isCharging()).put("locked",locked)
     .put("volume",audio.getStreamVolume(3)*100/Math.max(1,audio.getStreamMaxVolume(3))).put("brightness",prefs.getInt("light",75))
     .put("mode",prefs.getString("mode","auto")).put("screen",!front?"background":night?"night":!loaded?"offline":showing).put("baby",cam!=null);
   }catch(Exception ignored){}
@@ -279,47 +282,109 @@ public class Main extends Activity {
    }
    JSONObject result=null;try{result=request("pulse",data);}catch(Exception ignored){}
    JSONObject r=result;
-   runOnUiThread(()->{busy=false;if(!isDestroyed()&&r!=null&&clock!=null)apply(r);});
+   runOnUiThread(()->{busy=false;if(!isDestroyed()&&clock!=null){if(r!=null)apply(r);if(a10)taxiLed.accept(front&&!night&&cam==null&&r!=null?r.optJSONObject("signal"):null,started); }});
   });
  }
  // Same off command as Caxilysh A10 Settings > AI dock mode > Light effects.
- // Device-specific: never issue it on other hardware. Retry once after dock startup.
+ // Device-specific: never issue it on other hardware.
  private static final String POGO="com.android.server.permission.POGO_PIN_SERVICE";
  private final boolean a10="Caxilysh".equalsIgnoreCase(Build.BRAND)&&"A10".equals(Build.MODEL)
     &&"A10".equals(Build.DEVICE)&&Build.VERSION.SDK_INT==34;
- private long dockSince=-1;
- private int sent;
- private void checkDock(){
-  if(!a10||!front||sent<0)return;
+ private void quiet(){
+  NotificationManager nm=getSystemService(NotificationManager.class);
+  if(!nm.isNotificationPolicyAccessGranted())return;
   try{
-   if(android.provider.Settings.System.getInt(getContentResolver(),"action_pogo_pin_connect_status",0)!=1){
-    dockSince=-1;sent=0;return;
+   NotificationManager.Policy p=nm.getNotificationPolicy();
+   int hide=NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT
+     |NotificationManager.Policy.SUPPRESSED_EFFECT_LIGHTS
+     |NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK
+     |NotificationManager.Policy.SUPPRESSED_EFFECT_STATUS_BAR
+     |NotificationManager.Policy.SUPPRESSED_EFFECT_BADGE
+     |NotificationManager.Policy.SUPPRESSED_EFFECT_AMBIENT
+     |NotificationManager.Policy.SUPPRESSED_EFFECT_NOTIFICATION_LIST;
+   if((p.suppressedVisualEffects&hide)!=hide)
+    nm.setNotificationPolicy(new NotificationManager.Policy(p.priorityCategories,
+      p.priorityCallSenders,p.priorityMessageSenders,p.suppressedVisualEffects|hide,p.priorityConversationSenders));
+   if(nm.getCurrentInterruptionFilter()!=NotificationManager.INTERRUPTION_FILTER_ALARMS &&
+      nm.getCurrentInterruptionFilter()!=NotificationManager.INTERRUPTION_FILTER_NONE)
+    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS);
+  }catch(SecurityException ex){android.util.Log.w("Kooijklok","Geen toegang tot Niet storen");}
+ }
+ private boolean watchingPower;
+ private int plugged=-1;
+ private final BroadcastReceiver power=new BroadcastReceiver(){
+  public void onReceive(Context c,Intent i){
+   if(Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())){
+    int source=i.getIntExtra(BatteryManager.EXTRA_PLUGGED,0);
+    if(source==plugged)return;
+    plugged=source;
    }
+   restartDock();
+  }
+ };
+ private void watchPower(){
+  IntentFilter f=new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+  f.addAction(Intent.ACTION_POWER_CONNECTED);
+  f.addAction(Intent.ACTION_POWER_DISCONNECTED);
+  registerReceiver(power,f,RECEIVER_NOT_EXPORTED);
+  watchingPower=true;
+ }
+ private final Runnable dockOff=this::sendDockOff;
+ private boolean connected;
+ private void restartDock(){
+  taxiLed.cancel();
+  h.removeCallbacks(dockOff);
+  h.removeCallbacks(pollDock);
+  connected=false;
+  pollDock.run();
+ }
+ private final Runnable pollDock=new Runnable(){
+  long nextSend;
+  public void run(){
+   h.postDelayed(this,1000);
+   boolean active=isDocked();
    long now=SystemClock.elapsedRealtime();
-   if(dockSince<0)dockSince=now;
-   if(sent>=2||(sent==1&&now-dockSince<5000))return;
-   if(checkSelfPermission(POGO)!=PackageManager.PERMISSION_GRANTED){sent=-1;return;}
+   if(active&&!connected){
+    h.removeCallbacks(dockOff);
+    sendDockOff();
+    h.postDelayed(dockOff,1500);
+    h.postDelayed(dockOff,5000);
+    nextSend=now+30000;
+   }else if(active&&now>=nextSend){
+    if(!taxiLed.blinking)sendDockOff();
+    nextSend=now+30000;
+   }else if(!active&&connected)h.removeCallbacks(dockOff);
+   connected=active;
+  }
+ };
+ private boolean isDocked(){
+  try{return a10&&android.provider.Settings.System.getInt(getContentResolver(),"action_pogo_pin_connect_status",0)==1;}
+  catch(SecurityException e){return false;}
+ }
+ private void sendDockOff(){setDock(false);}
+ private void setDock(boolean on){
+  if(on&&(!front||night||cam!=null))return;
+  if(!isDocked()||checkSelfPermission(POGO)!=PackageManager.PERMISSION_GRANTED)return;
+  try{
    Intent off=new Intent("action_pogo_pin_send_data").addFlags(0x00400000);
    off.putExtra("cmd",new byte[]{0x01,0x11});
-   off.putExtra("body",new byte[]{0x02});
+   off.putExtra("body",new byte[]{(byte)(on?1:2)});
    sendOrderedBroadcast(off,POGO);
-   sent++;
-   android.util.Log.i("KooijklokDock","Light off requested "+sent);
+   android.util.Log.i("KooijklokDock",on?"Light on requested":"Light off requested");
   }catch(RuntimeException unavailable){
-   sent=-1;
    android.util.Log.w("KooijklokDock","Dock control unavailable");
   }
  }
  final Runnable tick=new Runnable(){
   public void run(){
    h.postDelayed(this,1000);if(clock==null)return;
-   checkDock();
    java.time.ZonedDateTime now=java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Amsterdam"));
    String time=now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
    String a=prefs.getString("start","22:00"),b=prefs.getString("end","07:00"),m=prefs.getString("mode","auto");
    boolean after=time.compareTo(a)>=0,before=time.compareTo(b)<0;
    night=m.equals("dark")||m.equals("auto")&&prefs.getBoolean("on",false)&&(a.compareTo(b)>0?after||before:after&&before);
    if(night||cam!=null&&SystemClock.elapsedRealtime()>=endAt)end();
+   if(a10&&(night||cam!=null||!isDocked()))taxiLed.cancel();
    black.setVisibility(night?0:8);
    WindowManager.LayoutParams p=getWindow().getAttributes();float light=night?0f:prefs.getInt("light",75)/100f;
    if(p.screenBrightness!=light){p.screenBrightness=light;getWindow().setAttributes(p);}
