@@ -53,11 +53,33 @@ adb shell input keyevent KEYCODE_HOME
 **Beide instellingen zijn nodig op de A10 met Android 14.** De app blokkeert gewone aanrakingen zelf. De extra toegankelijkheidsdienst vangt ook de randgebaren af.
 
 1. Druk kort **+ − + − + −**, telkens één volumeknop met ongeveer een halve seconde ertussen. Kies **Android-instellingen**.
-2. Open **Background Manage** en zet alleen **Kooijklok** op **Allowed**. Controleer de tekst onder de appnaam. Op deze A10 kan de fabrikant de dienst na een herstart tegenhouden als hier **Disallowed** staat. Rechtstreeks openen kan met `adb shell am start -n com.softwinner.awmanager/.AwManager`.
+2. Open **Background Manage** en zet **Kooijklok** en, indien geïnstalleerd, **Tailscale** en **Docklicht uit** op **Allowed**. Controleer de tekst onder de appnaam. Op deze A10 kan de fabrikant de dienst na een herstart tegenhouden als hier **Disallowed** staat. Rechtstreeks openen kan met `adb shell am start -n com.softwinner.awmanager/.AwManager`.
 3. Ga naar **Instellingen → Toegankelijkheid → Kooijklok randgebaren** en schakel de dienst in. Behoud alle andere diensten. Deze dienst leest geen scherminhoud. Op Android ouder dan 14 is volledige randblokkering niet beschikbaar.
 4. Voor direct opstarten op deze speciale kloktablet is met toestemming van de eigenaar de onbeveiligde Android-optie **Vegen** gewijzigd in **Geen**. Laat op andere apparaten een bestaande pincode, wachtwoord of patroon intact. Na een beveiligde start kan eerst ontgrendelen nodig zijn.
 5. Zet bij iedere nieuwe A10 en na een fabrieksreset de verlichting van het dock uit. Open **Instellingen → AI dock mode** en scrol naar **Other → Dock settings**. Zet de schakelaar bij **Light effects** op **Uit** (grijs, schuifje links). Laat **Screen saver** en de overige opties ongemoeid. Open **AI dock mode** opnieuw en controleer dat de schakelaar uit blijft.
 6. Ga terug naar Home. Vanaf versie 1.5 herstelt de blokkering automatisch bij het sluiten van het volumemenu, ook na Terug of na 30 seconden zonder keuze. Tijdens de zorgmodus blijven de randen geblokkeerd en blijft de zichtbare stopknop bedienbaar. Als extra stopmogelijkheid kun je in het volumemenu Babyfoon stoppen kiezen. De volumereeks opent bij vergrendeling het beheermenu. Dezelfde reeks sluit het menu en vergrendelt weer. Dit voorkomt onbedoelde aanrakingen. De volumereeks is geen geheim wachtwoord.
+
+### Draadloze ADB en beheer via Tailscale
+
+Op de A10 bleef wifi na een herstart bereikbaar terwijl draadloze foutopsporing uitstond. Android had Tailscale wegens geheugentekort gestopt en **Background Manage** stond voor Tailscale op **Disallowed**. Na herstel zijn ADB-opdrachten via zowel het lokale wifi-adres als het Tailscale-adres getest. Controleer beide routes afzonderlijk na elke herstart.
+
+1. Installeer Tailscale op de tablet en de beheerderstoestellen (Mac en Pixel). Meld ze aan op hetzelfde privé-netwerk van Tailscale. Sta de VPN toe. Controleer op de A10 **Background Manage → Tailscale → Allowed** en **Settings → Network & internet → VPN → tandwiel bij Tailscale → Always-on VPN**. Laat **Block connections without VPN** uit zodat de klok bij VPN-uitval internet houdt.
+2. Open **Developer options → Wireless debugging** op de A10. Schakel dit in. Kies **Always allow on this network** alleen op een vertrouwd, beheerd wifinetwerk. Controleer dit opnieuw op de uiteindelijke locatie. Stel geen ADB-poort open op internet.
+3. Lees de huidige **verbindingspoort** af bij **IP address & port**. Op hetzelfde lokale netwerk toont `adb mdns services` die bij `_adb-tls-connect._tcp` als netwerkdetectie werkt. De poort kan veranderen. Lees het Tailscale-adres in de app en het lokale adres in de wifi-instellingen.
+4. Koppel elk nieuw beheerderstoestel afzonderlijk via **Pair device with pairing code**. Gebruik op de Mac `adb pair ADRES:KOPPELPOORT` of op de Pixel **PAIR** in Bugjaeger. Voer de tijdelijke code in. Kies daarna **CONNECT** met de verbindingspoort. Bij een verlopen code open je het koppelvenster opnieuw. Bij een al gekoppeld toestel probeer je eerst rechtstreeks te verbinden.
+
+Vervang de hoofdletters in de volgende opdrachten. Gebruik voor de lokale test het wifi-adres en voor de externe test het Tailscale-adres van de A10. Met `-s` test je de gekozen route ook als USB nog aangesloten is.
+
+```sh
+adb connect ADRES:VERBINDINGSPOORT
+adb -s ADRES:VERBINDINGSPOORT shell getprop ro.product.model
+adb -s ADRES:VERBINDINGSPOORT shell dumpsys battery
+adb -s ADRES:VERBINDINGSPOORT shell am start -a android.intent.action.MAIN -c android.intent.category.HOME -n nl.kooijklok.app/.Main
+```
+
+Test op de Pixel ook met wifi uit en mobiele data aan. Laat wifi op de tablet aan. Gebruik in de Bugjaeger-shell `date` om een actuele reactie te controleren.
+
+**Bij uitval na een herstart** controleer je eerst op de tablet of via USB of Tailscale verbonden is en draadloze foutopsporing nog aanstaat. Controleer de actuele poort vóór je opnieuw koppelt. Always-on VPN garandeert geen actieve ADB-verbinding. Als beide routes wegvallen, kan bediening op locatie nodig zijn. Bewaar IP-adressen, koppelcodes en apparaat-ID’s buiten Git.
 
 ### Meldingen uit op iedere A10
 
@@ -91,6 +113,8 @@ Controleer ook bij terugkeer van de netvoeding terwijl USB aangesloten blijft. D
 Controleer na een herstart het licht op het station zelf. Het Android-menu kan nog een oude stand tonen. De tablet kan het licht pas uitschakelen zodra de klok draait en het dock herkend wordt. Controleer met `adb shell logcat -d -s KooijklokDock:I` of de app het verzoek heeft verstuurd. Op de geteste firmware meldt PogoPinService in het statusbericht `030200fd` voor uit en `030100fe` voor aan. Gebruik bij problemen de handmatige schakelaar in stap 5 van sectie 3. Vermijd geforceerd stoppen van de app omdat dat de dienst voor randgebaren kan uitschakelen.
 
 ## 4. Test na een echte herstart
+
+Controleer ook [draadloze ADB en Tailscale](#draadloze-adb-en-beheer-via-tailscale) voordat je de tablet op locatie achterlaat.
 
 ```sh
 adb reboot
