@@ -47,6 +47,7 @@ $lock=fopen(DIR.'lock','c');
 if(!$lock||!flock($lock,LOCK_EX))fail('Opslag niet beschikbaar.',503);
 $a=getj('account.json');
 $now=time();
+require_once __DIR__.'/taxi-push.php';
 if($receiver){
  if(empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off')fail('HTTPS vereist.',403);
  $link=$a['owntracks']??null;
@@ -64,6 +65,7 @@ if($receiver){
  if(!is_string($packet['_type']??null)||!trim($packet['_type'])){otRecord('invalid',400);fail('Geen OwnTracks-bericht.');}
  if($packet['_type']==='location'){
   if(!otValid($packet['lat']??null,$packet['lon']??null)){otRecord('coords',400);fail('Ongeldige positie.');}
+  $notifyTaxi=true;
   otRecord('position',200,$packet);
   routeReceive($packet,$now);
  }else otRecord(in_array($packet['_type'],['status','transition','encrypted'],true)?$packet['_type']:'other',200);
@@ -72,6 +74,9 @@ if($receiver){
   $a['owntracks']['connected']=true;
   unset($a['owntracks']['until']);
   savej('account.json',$a);
+ }
+ if(!empty($notifyTaxi)&&is_file(DIR.'phone.json')){
+  try{phoneNotify($now,$a,$lock);}catch(Throwable $e){error_log('Kooijklok: taximelding mislukt');}
  }
  out([]);
 }
@@ -102,6 +107,7 @@ function login(){
 $session=digest($_COOKIE['__Host-beheer']??'');
 $admin=($a['sessions'][$session]??0)>$now;
 $device=isset($a['device'])&&hash_equals($a['device'],digest($_COOKIE['__Host-klok']??''));
+if(str_starts_with($action,'phone-'))phoneAction($action,$b,$now,$admin,$lock);
 if($action==='login'){
  rate('login-'.substr(digest($_SERVER['REMOTE_ADDR']),0,20),12);
  if(!password_verify($b['pass']??'',$a['hash'])||$b['user']!==$a['user'])fail('Onjuiste gebruikersnaam of wachtwoord.',401);
@@ -211,7 +217,8 @@ switch($action){
   if($link&&!$link['connected']&&$link['until']<=$now){
    unset($a['owntracks']);savej('account.json',$a);$link=null;
   }
-  out(['rides'=>routeSummary($now),'care'=>getj('care.json'),'taxi'=>taxiConfig()+['dockLed'=>!empty(getj('dock.json')['enabled'])],'log'=>array_diff_key(getj('ot-log.json'),['map'=>true]),'target'=>getj('ot-target.json'),'now'=>$now,'status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
+  $phone=getj('phone.json');
+  out(['phone'=>['linked'=>isset($phone['sub']),'result'=>$phone['result']??''],'rides'=>routeSummary($now),'care'=>getj('care.json'),'taxi'=>taxiConfig()+['dockLed'=>!empty(getj('dock.json')['enabled'])],'log'=>array_diff_key(getj('ot-log.json'),['map'=>true]),'target'=>getj('ot-target.json'),'now'=>$now,'status'=>!$link?'off':($link['connected']?'connected':'pending'),'until'=>$link['until']??0]);
  case 'own-start':
   if(isset($a['owntracks'])&&($a['owntracks']['connected']||$a['owntracks']['until']>$now))fail('Verbreek eerst de bestaande koppeling.',409);
   $secret=rtrim(strtr(base64_encode(random_bytes(18)),'+/','-_'),'=');

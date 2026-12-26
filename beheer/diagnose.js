@@ -29,6 +29,16 @@ export const panels=`<div class="stack">
   <small>Hemelsbreed vanaf de laatst gemelde positie, zonder route of reistijd. Na een doelwijziging is een nieuwe melding nodig.</small>
  </section>
  <section class="panel stack" id="taxi"></section>
+ <section class="panel stack">
+  <h2>Taxibel op iPhone</h2>
+  <strong id="phoneStatus" role="status"></strong>
+  <p>Bij ‘Taxi dichtbij’ krijgt één iPhone een melding, ook als de tablet uitstaat. De afstand en tijdvakken van de taximelding gelden ook hier.</p>
+  <p>Open <a href="/taxi/" target="_blank" rel="noopener">kooijklok.nl/taxi/</a> in Safari op de iPhone en zet Taxibel op het beginscherm. Open de app en vul de code in.</p>
+  <button type="button" class="soft" id="phoneCode">Koppelcode maken</button>
+  <output id="phonePin" aria-live="polite"></output>
+  <button type="button" id="phoneTest" hidden>Stuur testmelding</button>
+  <button type="button" id="phoneRemove" class="danger" hidden>iPhone ontkoppelen</button>
+ </section>
  <section class="panel stack"><h2>Automatisch bijwerken</h2>
   <p>Open de kaart in OwnTracks. Kijk rechtsboven naast het pijltje omhoog voor Rapporteer. Tik op de knop met het symbool van de huidige stand. Zie je hem niet? Kijk onder <b>⋮</b>.</p>
   <div class="stack" aria-label="De vier standen in OwnTracks">
@@ -50,9 +60,27 @@ export const panels=`<div class="stack">
  </section>`
 export function diagnostic(body,api,run,toast){
  const get=id=>body.querySelector('#'+id),panel=get('chooseTarget')
+ let codeUntil=0
+ get('phoneCode').onclick=()=>run(async()=>{
+  const result=await api('phone-code',{})
+  codeUntil=Date.now()+600000
+  get('phonePin').textContent='Code '+result.pin+' · 10 minuten geldig'
+ })
+ get('phoneTest').onclick=()=>run(async()=>{
+  await api('phone-test',{});toast('Apple heeft de testmelding aangenomen.')
+ })
+ get('phoneRemove').onclick=()=>run(async()=>{
+  if(!confirm('Taximeldingen op deze iPhone stoppen?'))return
+  await api('phone-remove',{});codeUntil=0;get('phonePin').textContent='';toast('iPhone ontkoppeld')
+ })
  let expiry,version=0,last='',first=true
  function update(d){
   if(!panel.isConnected)return
+  const phone=d.phone||{}
+  get('phoneStatus').textContent=phone.linked?(phone.result==='failed'?'Gekoppeld · laatste verzending mislukt':'iPhone gekoppeld'):(phone.result==='expired'?'Koppeling verlopen':'Nog geen iPhone gekoppeld')
+  get('phoneCode').hidden=!!phone.linked
+  get('phoneRemove').hidden=get('phoneTest').hidden=!phone.linked
+  if(phone.linked||codeUntil<Date.now())get('phonePin').textContent=''
   if(d.taxi&&!get('taxiEnabled'))taxiSettings(get('taxi'),d.taxi,api,run,toast,d.care)
   const log=d.log||{},rows=log.rows||[],fix=log.fix,goal=d.target?.label
   const ttl=120+Math.min(fix?.ts||0,fix?.received||0)-d.now

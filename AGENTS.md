@@ -153,6 +153,14 @@ Vanaf appversie 1.1 toont **Beheer → Tablet** een afbeelding van het klokvenst
 
 De server bewaart alleen het laatste beeld in de afgeschermde tabletstatus in `klok-prive/tablet.json`. Neem dit tijdelijke bestand niet mee in back-ups. Het beeld wordt na 12 seconden niet meer getoond en bij een volgende statusupdate zonder kijker verwijderd. Houd de koppeling actief bij een app-update.
 
+### Taxibel op iPhone
+
+Gebruik **Beheer → OwnTracks → Taxibel op iPhone**. Eén ontvanger, geen beheerlogin op de iPhone. Open https://kooijklok.nl/taxi/ in Safari op iOS 16.4 of nieuwer, zet de webapp op het beginscherm en open het icoon. Maak in Beheer een eenmalige code (acht cijfers, tien minuten). Laat de ontvanger de code invullen en meldingen toestaan. Controleer met **Stuur testmelding** of de iPhone de melding toont. Acceptatie door Apple is geen ontvangstbevestiging. Afmelden kan in de app of via Beheer.
+
+De server beoordeelt nieuwe OwnTracks-locatieberichten met de taxitijden en afstand uit arrivalState, onafhankelijk van de tablet en dockled. Eén verzendpoging per aankomst. Alleen de boodschap ‘Taxi dichtbij’ gaat naar de gekoppelde iPhone, zonder locatiegegevens. Focus of netwerkproblemen kunnen de weergave verhinderen.
+
+Bewaar bij serverherstel klok-prive/phone.json en klok-prive/taxi-push/ inclusief vapid.json en composer.lock in een beveiligde back-up. Installeer bij herstel de vastgelegde PHP-afhankelijkheden met Composer (minishlink/web-push en guzzlehttp/guzzle) in die privémap. Deel geen abonnement, codes of privésleutels. Controleer dat de privémap via HTTP ontoegankelijk blijft.
+
 ### Terugritten van de dagopvang
 
 **Beheer → OwnTracks → Terugritten** toont registratie, ritten en meetgaten. Het gaat alleen om gegevensverzameling voor een latere aankomstschatting. Een tabletupdate wijzigt dit niet. Laat de keuze van de beheerder intact. Nieuwe koppelingen beginnen zonder registratie. Alleen met passende toestemming activeren.
