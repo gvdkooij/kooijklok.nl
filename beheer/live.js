@@ -113,9 +113,19 @@ export function monitor(body,api,toast,tablet=false){
   standby(false);status.className='';status.textContent=note;checkReady()
  }
  let reconnect=false,attempts=0,interruption
+ // A viewer can leave while the tablet is still gathering ICE candidates.
+ // Keep the locally approved session and its original deadline intact.
+ function waitForViewer(){
+  clearTimeout(deadline);clearTimeout(interruption)
+  const old=pc;pc=null;old?.close()
+  speaker.srcObject=null
+  if(audioOnly)muteHost()
+  else status.textContent='Camera en microfoon aan · wacht op kijker'
+ }
  function lost(reason){
   clearTimeout(interruption)
   if(!active)return
+  if(tablet&&host&&!audioOnly)return waitForViewer()
   if(!audioOnly)return close(reason||'Geen mediaverbinding. Probeer een ander netwerk en kies Meekijken.')
   const old=pc;pc=null;old?.close();clearTimeout(deadline)
   if(host){muteHost();speaker.srcObject=null;return}
@@ -158,7 +168,15 @@ export function monitor(body,api,toast,tablet=false){
    con.onicegatheringstatechange=()=>{if(con.iceGatheringState==='complete'){clearTimeout(t);resolve()}}
   })
   if(pc===con&&active){
-   await signal(role,{sdp:con.localDescription.sdp})
+   try{await signal(role,{sdp:con.localDescription.sdp})}
+   catch(error){
+    if(pc!==con||!active)return
+    if(tablet&&host&&role==='offer'&&error.status===409){
+     waitForViewer()
+     return
+    }
+    throw error
+   }
    if(!host&&pc===con&&con.connectionState!=='connected'){
     status.textContent='Tablet gevonden · mediaverbinding maken…'
    }
@@ -181,8 +199,7 @@ export function monitor(body,api,toast,tablet=false){
     return
    }
    if(host&&viewer&&viewer!==v.viewer){
-    muteHost();const old=pc;pc=null;old?.close();speaker.srcObject=null;viewer=null
-    if(!audioOnly)status.textContent='Camera en microfoon aan · wacht op kijker'
+    waitForViewer();viewer=null
    }
    if(host&&v.viewer&&v.viewer!==viewer){
     viewer=v.viewer;const con=connection()
