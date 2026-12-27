@@ -169,6 +169,8 @@ adb shell dumpsys accessibility | grep -E 'Bound services:|Enabled services:'
 
 ### Beeld en geluid gedurende 24 uur (1.12)
 
+Op de A10 bij **Settings → Connected devices → Smart tablet dock → tandwiel** moet **Phone calls uit** en **Media audio aan** staan. Controleer dit na opnieuw koppelen en bij beeld zonder geluid. Op 27 december 2026 viel de microfoon uit bij herhaald wisselen van de bluetoothroute. Na uitschakelen van Phone calls en lokaal herstarten van de babyfoon bevestigde de gebruiker geluid op de Pixel. Instellingen openen stopt de uitzending. Laat de gebruiker zelf lokaal opnieuw starten en controleer na een minuut met `cmd appops get nl.kooijklok.app RECORD_AUDIO` op `running`.
+
 Kies lokaal via `--++--` de laatste optie **Beeld en geluid · 24 uur**. Bevestig alleen met toestemming voor camera en microfoon, ook tijdens de geplande nachtstand. Alleen deze keuze loopt door tijdens het nachtrooster. De klok wordt donker en de camerabalk en rode stopknop blijven zichtbaar. Handmatig donker zetten, stoppen, verlaten van de app en herstart beëindigen de sessie. Geen automatische camerastart. Zorg voor netvoeding. Controleer in Beheer de eindtijd. De tablet geeft `#video=1440` door en de server accepteert deze duur alleen voor de gekoppelde tablet. Standaardvideo blijft maximaal 8 uur. Alleen geluid blijft afzonderlijk instelbaar.
 
 ### Zorgmodus met alleen geluid (versie 1.4)
