@@ -195,6 +195,12 @@ Open op een ander apparaat **Beheer → Babyfoon → Luisteren**. Gebruik **Teru
 - Werkt Chrome op de Mac wel en de Pixel op dezelfde wifi niet? Controleer in Android 17 de machtiging **Lokaal netwerk** voor Chrome. Op de Pixel 9 Pro XL mislukten STUN-pakketten ondanks succesvolle signalering. Na toestemming voor Chrome werkte Meekijken in Beheer. Deze machtiging geldt voor heel Chrome. Test eerst zonder netwerk- of firewallwijzigingen.
 - Techniek: kijk/index.html, kijk/kijk.js, api.php (kijk-*), beheer/beheer.js en privébestand klok-prive/kijk.json. Bescherm dit bestand bij back-ups. Controleer na publicatie dat een ongekoppelde browser geen sessiegegevens krijgt. De koppeling, intrekking en rechten zijn met testgegevens getest en automatisch videobeeld met een synthetische Chrome-stream. De echte iPhone is nog niet getest.
 
+### Luisteren op de telefoon
+
+Open https://kooijklok.nl/luister/ in dezelfde gekoppelde browser als /kijk/. Eén verbinding per gekoppelde browser. De tablet stuurt aan luisteraars uitsluitend audio, ook bij video. Start na de update lokaal een nieuwe babyfoonsessie met toestemming. Het aantal luisteraars staat op de tablet. De kijkpagina blijft alleen ontvangen en stopt bij verbergen. De luisterpagina kan bij actief afspelen doorgaan op de achtergrond. Android of iOS kan dit onderbreken. Sluit het tabblad of kies Stop luisteren om te stoppen.
+
+Beheer → Babyfoon → Telefoons koppelen → Terugpraten toestaan per telefoon, standaard uit. Wijziging verbreekt de verbinding van die telefoon. Open /luister/ opnieuw. Alleen na tik op Terugpraten en microfoontoestemming wordt geluid teruggestuurd. Stop terugpraten, verbergen en verbreken sluiten de microfoon. Test ook audiomodus, intrekken van toegang en externe netwerken. Geen automatische start van de tablet en geen opnamen.
+
 ### Voorvertoning in Beheer
 
 Vanaf appversie 1.1 toont **Beheer → Tablet** een afbeelding van het klokvenster zodra het tabblad zichtbaar is. Wacht bij de eerste keer tot circa 15 seconden. Controleer of het ontvangsttijdstip vervolgens om de paar seconden verandert en of **Vergroten** werkt. De app tekent uitsluitend het eigen klokvenster. Bij nachtstand, babyfoon of verlies van focus zie je een statusmelding. Hiervoor is geen Android-schermdeling nodig.
