@@ -1,5 +1,5 @@
 import {ridePanel} from './rides.js'
-import {tablet} from './tablet.js?v=3'
+import {tablet} from './tablet.js?v=4'
 import {diagnostic,panels} from './diagnose.js?v=5'
 import {events,eventLabel} from '../display.js'
 import {monitor} from './live.js?v=7'
