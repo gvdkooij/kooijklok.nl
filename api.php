@@ -129,12 +129,18 @@ if(str_starts_with($action,'kijk-')){
  $k=kijkDevices($now);
  $hash=digest($_COOKIE['__Host-kijk']??'');
  $known=array_search($hash,array_column($k['devices'],'hash'),true)!==false;
- if(in_array($action,['kijk-code','kijk-status','kijk-revoke'],true)){
+ if(in_array($action,['kijk-code','kijk-status','kijk-talk','kijk-revoke'],true)){
   if(!$admin)fail('Log in bij beheer.',403);
   if($action==='kijk-status'){
    $list=[];
-   foreach($k['devices'] as $did=>$d)$list[]=['id'=>$did,'name'=>$d['name'],'until'=>$d['until']];
+   foreach($k['devices'] as $did=>$d)$list[]=['id'=>$did,'name'=>$d['name'],'until'=>$d['until'],'talk'=>!empty($d['talk'])];
    out(['paired'=>!!$list,'devices'=>$list,'pending'=>($k['pending']['until']??0)>$now]);
+  }
+  if($action==='kijk-talk'){
+   $did=$b['device']??'';
+   if(!is_string($did)||!isset($k['devices'][$did])||!is_bool($b['enabled']??null))fail('Kies een gekoppelde telefoon.',409);
+   $k['devices'][$did]['talk']=$b['enabled'];
+   savej('kijk.json',$k);removeViewer($k['devices'][$did]);out(['ok'=>true]);
   }
   if($action==='kijk-revoke'){
    $did=$b['device']??'';
@@ -355,11 +361,18 @@ switch($action){
  case 'signals':case 'signal':
   $v=getj('live.json');
   if(($v['expires']??0)<=$now){$v=[];@unlink(DIR.'live.json');}
-  if($watchOnly&&($b['op']??'')==='answer'&&(!is_string($b['sdp']??null)||strlen($b['sdp'])>100000||preg_match('/^a=send(only|recv)/mi',$b['sdp'])))fail('Alleen ontvangen.',403);
+  $returnAudio=false;
+  if($watchOnly){
+   foreach($k['devices'] as $entry)if($entry['hash']===$hash)$returnAudio=!empty($entry['talk']);
+  }
+  if($watchOnly&&($b['op']??'')==='answer'&&(!is_string($b['viewer']??null)||!is_string($b['sdp']??null)||strlen($b['sdp'])>100000||((!$returnAudio||empty($v['phones'][$b['viewer']??'']['talk']))&&preg_match('/^a=send(only|recv)/mi',$b['sdp']))))fail('Alleen ontvangen.',403);
   if(isset($v['phones'])){
    $owners=array_column(kijkDevices($now)['devices'],'hash');
    $mine=null;
    foreach($v['phones'] as $vid=>$item){
+    if($sender&&$session===$v['host']&&($b['op']??'')==='pulse'&&!empty($item['listen'])&&is_array($b['hearing']??null)&&in_array($vid,$b['hearing'],true)){
+     $item['seen']=$now;$v['phones'][$vid]['seen']=$now;
+    }
     if($item['seen']<$now-24||!in_array($item['owner'],$owners,true)){unset($v['phones'][$vid]);continue;}
     if($watchOnly&&$item['owner']===$hash)$mine=$vid;
    }
@@ -368,13 +381,14 @@ switch($action){
     if($action==='signals'){
      if(!$mine)out($info);
      if($v['phones'][$mine]['seen']<$now-5){$v['phones'][$mine]['seen']=$now;savej('live.json',$v);}
-     out($info+['viewer'=>$mine,'offer'=>$v['phones'][$mine]['offer']??null]);
+     out($info+['viewer'=>$mine,'talk'=>!empty($v['phones'][$mine]['talk'])&&$returnAudio,'offer'=>$v['phones'][$mine]['offer']??null]);
     }
     if(($b['id']??null)!==$v['id'])fail('Sessie afgelopen.',409);
     if($b['op']==='watch'){
      if($mine)unset($v['phones'][$mine]);
      if(count($v['phones'])>=4)fail('Er kijken al vier telefoons mee. Probeer het later opnieuw.',429);
-     $mine=shortid();$v['phones'][$mine]=['owner'=>$hash,'seen'=>$now];
+     $listen=($b['listen']??false)===true;
+     $mine=shortid();$v['phones'][$mine]=['owner'=>$hash,'seen'=>$now,'listen'=>$listen,'talk'=>$listen&&$returnAudio];
     }elseif(!$mine||$mine!==($b['viewer']??null))fail('Sessie vervangen.',409);
     elseif($b['op']==='leave')unset($v['phones'][$mine]);
     elseif($b['op']==='answer')$v['phones'][$mine]['answer']=$b['sdp'];
@@ -390,7 +404,7 @@ switch($action){
   if($watchOnly&&$action==='signals'&&($v['guest']??null)!==$session)out(array_intersect_key($v,array_flip(['id','limit','audioOnly'])));
   if($action==='signals'){
    if($sender&&($v['host']??'')!==$session)fail('Geen eigen sessie.',403);
-   if($sender&&isset($v['phones']))$v['phones']=array_map(fn($p)=>['answer'=>$p['answer']??null],$v['phones']);
+   if($sender&&isset($v['phones']))$v['phones']=array_map(fn($p)=>['answer'=>$p['answer']??null,'listen'=>!empty($p['listen']),'talk'=>!empty($p['talk'])],$v['phones']);
    else unset($v['phones']);
    unset($v['host'],$v['guest']);out($v);
   }
