@@ -73,6 +73,10 @@ export function monitor(body,api,toast,tablet=false){
  const phones=new Map()
  function showAudience(){
   if(!active||!tablet||!host)return
+  if(!audioOnly&&stream?.getAudioTracks().some(t=>t.muted||t.readyState==='ended')){
+   status.textContent='Geen microfoon · stop en start de babyfoon opnieuw'
+   return
+  }
   const count=Number(pc?.connectionState==='connected')+[...phones.values()].filter(c=>c.connectionState==='connected').length
   if(audioOnly){
    if(!count){muteHost();return}
@@ -293,11 +297,17 @@ export function monitor(body,api,toast,tablet=false){
   try{
    if(local){
     if(!navigator.mediaDevices?.getUserMedia)throw Error('Open deze pagina in Chrome of Safari via HTTPS.')
-    const media=await navigator.mediaDevices.getUserMedia({video:audioOnly?false:{facingMode:'user',width:{ideal:960}},audio:{echoCancellation:true}})
+    const audio=tablet?{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true}
+    const media=await navigator.mediaDevices.getUserMedia({video:audioOnly?false:{facingMode:'user',width:{ideal:960}},audio})
     if(disposed||epoch!==run){media.getTracks().forEach(t=>t.stop());return}
     stream=media
     if(audioOnly)media.getAudioTracks().forEach(t=>{t.enabled=false;t.onended=()=>{if(active&&stream===media)close('Microfoon niet meer beschikbaar.')}})
-    else{video.srcObject=media;video.muted=true;video.hidden=false}
+    else{
+     video.muted=true;video.srcObject=tablet?new MediaStream(media.getVideoTracks()):media;video.hidden=false
+     if(tablet)for(const track of media.getAudioTracks()){
+      track.onmute=track.onunmute=track.onended=()=>{if(active&&stream===media)showAudience()}
+     }
+    }
     status.className='live';status.textContent=audioOnly?'Zorgmodus wordt gestart…':'Camera en microfoon aan · wacht op kijker'
     const v=await signal('open',{minutes,multi:tablet});if(epoch!==run)return
     id=v.id;last=Date.now()
