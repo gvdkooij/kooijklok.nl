@@ -41,6 +41,10 @@ function diagnostics(body){
    }
    return card
   }
+  const pins=d.dockPins??(d.app==='1.14'?d.dockReady:undefined)
+  const bt=d.dockBluetooth
+  const dock=pins&&bt?'Contacten en bluetooth':pins?'Via contacten':bt?'Via bluetooth':
+   pins===false&&bt===false?'Niet gedetecteerd':'Onbekend'
   const f=d.fix
   const location=group('Locatie van de tablet',{
    'Locatietoegang':({none:'Geen toestemming',off:'Locatie uit',fine:'Precies toegestaan',coarse:'Globaal toegestaan'})[d.access]||'Wordt opgehaald',
@@ -72,7 +76,9 @@ function diagnostics(body){
    'RAM beschikbaar':gb(d.ramFree)+' / '+gb(d.ram),'Geheugentekort':yes(d.low),'Opslag vrij':gb(d.free)+' / '+gb(d.disk),
    'Warmtebelasting':['Normaal','Licht','Matig','Hoog','Kritiek','Noodstand','Uitschakelen'][d.thermal]
   }),group('Klok en dock',{
-   'Dock aangesloten':yes(d.dockReady),'Scherm interactief':yes(d.awake),'Nachtstand':yes(d.nightActive),'Klok heeft focus':yes(t.focused),
+   'Dockverbinding':dock,'Dock via bluetooth':bt==null?(d.app==='1.14'?'Vanaf app 1.15':'Onbekend'):bt?'Verbonden':'Niet gedetecteerd',
+   'Dockcontacten':pins==null?'Onbekend':pins?'Verbonden':'Niet gedetecteerd',
+   'Scherm interactief':yes(d.awake),'Nachtstand':yes(d.nightActive),'Klok heeft focus':yes(t.focused),
    'Randen geblokkeerd':yes(d.edges),'Niet storen':({1:'Uit',2:'Prioriteit',3:'Volledig stil',4:'Alleen alarmen'})[d.dnd],
    'Media gedempt':yes(d.muted),'Microfoon gedempt':yes(d.micOff),'Babyfoonvenster':t.baby?'Open':'Gesloten'
   }))
