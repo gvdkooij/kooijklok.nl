@@ -1,3 +1,84 @@
+function diagnostics(body){
+ const find=id=>body.querySelector('#'+id)
+ const area=find('telemetry'), box=find('eventText'), search=find('eventFilter')
+ let log='',version=null,previous=''
+ const show=()=>{
+  const rows=log.trim().split('\n').filter(Boolean)
+  const filtered=rows.filter(x=>x.toLowerCase().includes(search.value.toLowerCase()))
+  box.textContent=filtered.reverse().join('\n')||'Geen gebeurtenissen gevonden.'
+  find('eventCount').textContent=filtered.length+' van '+rows.length+' gebeurtenissen'
+  find('exportLog').disabled=!rows.length
+ }
+ search.oninput=show
+ find('exportLog').onclick=()=>{
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob(['\ufeffKooijklok • logboek in Nederlandse tijd\r\n'+log.replaceAll('\n','\r\n')],{type:'text/plain;charset=utf-8'}))
+  a.download='Kooijklok-logboek-'+new Date().toISOString().slice(0,10)+'.txt'
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }
+ const date=ms=>new Date(ms).toLocaleString('nl-NL',{timeZone:'Europe/Amsterdam',dateStyle:'short',timeStyle:'medium'})
+ const yes=b=>b==null?'—':b?'Ja':'Nee'
+ const unit=(v,u)=>v==null?'—':v+' '+u
+ const gb=v=>v==null?'—':(v/1024).toLocaleString('nl-NL',{maximumFractionDigits:2})+' GiB'
+ function draw(t,age,res){
+  if(res.events!==undefined||!res.logId){
+   version=res.logId||null
+   log=(res.events||'').replace(/^(\d{4}-\d\d-\d\dT\S+Z) /gm,(all,iso)=>Number.isFinite(Date.parse(iso))?date(Date.parse(iso))+'  ':all)
+   show()
+  }
+  const d=t?.info
+  find('measured').textContent=t?'Laatste rapport · '+date(Date.now()-age*1000)+(age>45?' · offline, gegevens kunnen verouderd zijn':''):'Wacht op de gekoppelde tablet.'
+  const key=JSON.stringify(t)
+  if(previous===key)return
+  previous=key
+  if(!d){area.textContent='Uitgebreide gegevens vanaf Kooijklok 1.14.';return}
+  const group=(title,rows)=>{
+   const card=document.createElement('section'),h=document.createElement('h3'),dl=document.createElement('dl')
+   h.textContent=title;card.append(h,dl)
+   for(const [name,value] of Object.entries(rows)){
+    const dt=document.createElement('dt'),dd=document.createElement('dd')
+    dt.textContent=name;dd.textContent=value??'—';dl.append(dt,dd)
+   }
+   return card
+  }
+  const f=d.fix
+  const location=group('Locatie van de tablet',{
+   'Locatietoegang':({none:'Geen toestemming',off:'Locatie uit',fine:'Precies toegestaan',coarse:'Globaal toegestaan'})[d.access]||'Wordt opgehaald',
+   'Laatste positie':f?f.lat+', '+f.lon:'Nog geen meting',
+   'Gemeten op':f?date(f.when*1000):null,'Nauwkeurigheid':f&&f.accuracy!=null?'± '+f.accuracy+' m':null
+  })
+  const note=document.createElement('small')
+  note.textContent='Bij openen vraagt de klok een positie op. Controleer de meettijd. Rechten op de tablet via − − − + + + en Locatie en wifinaam.'
+  location.append(note)
+  if(f){
+   const a=document.createElement('a')
+   a.href='https://www.openstreetmap.org/?mlat='+f.lat+'&mlon='+f.lon+'#map=16/'+f.lat+'/'+f.lon
+   a.textContent='Open locatie in OpenStreetMap';a.rel='noopener noreferrer';a.target='_blank'
+   location.append(document.createElement('br'),a)
+  }
+  area.replaceChildren(group('Accu en voeding',{
+   'Accu':t.battery+'%','Laadstatus':({2:'Laadt op',3:'Ontlaadt',4:'Laadt niet',5:'Vol'})[d.status]||'Onbekend',
+   'Voeding':({0:'Geen',1:'Netstroom',2:'USB',4:'Draadloos',8:'Dock'})[d.plugged],
+   'Accuconditie':({1:'Onbekend',2:'Goed',3:'Oververhit',4:'Defect',5:'Overspanning',6:'Storing',7:'Te koud'})[d.health],
+   'Temperatuur':d.temperature==null?null:(d.temperature/10).toLocaleString('nl-NL')+' °C',
+   'Spanning':unit(d.voltage,'mV'),'Resterende lading':unit(d.mah,'mAh'),'Accutype':d.tech||'—','Spaarstand':yes(d.saving)
+  }),group('Wifi en netwerk',{
+   'Wifi':d.connected?'Verbonden':d.wifi?'Niet verbonden':'Uit of onbekend','Netwerknaam':d.ssid||'Niet beschikbaar',
+   'Lokaal IP':d.ip,'Signaal':unit(d.rssi,'dBm'),'Frequentie':unit(d.freq,'MHz'),'Wifi-linksnelheid':unit(d.speed,'Mbit/s'),
+   'Internet bevestigd':yes(d.internet),'VPN actief':yes(d.vpn),'Datalimiet volgens Android':yes(d.metered),'Draadloze ADB':yes(d.adb)
+  }),location,group('Systeem',{
+   'Tablet':d.model,'Android':d.os,'Beveiligingspatch':d.patch,'Kooijklok':d.app,'Tijdzone':d.zone,
+   'Sinds opstarten':d.uptime==null?null:Math.floor(d.uptime/86400)+' d '+Math.floor(d.uptime/3600)%24+' u '+Math.floor(d.uptime/60)%60+' min',
+   'RAM beschikbaar':gb(d.ramFree)+' / '+gb(d.ram),'Geheugentekort':yes(d.low),'Opslag vrij':gb(d.free)+' / '+gb(d.disk),
+   'Warmtebelasting':['Normaal','Licht','Matig','Hoog','Kritiek','Noodstand','Uitschakelen'][d.thermal]
+  }),group('Klok en dock',{
+   'Dock aangesloten':yes(d.dockReady),'Scherm interactief':yes(d.awake),'Nachtstand':yes(d.nightActive),'Klok heeft focus':yes(t.focused),
+   'Randen geblokkeerd':yes(d.edges),'Niet storen':({1:'Uit',2:'Prioriteit',3:'Volledig stil',4:'Alleen alarmen'})[d.dnd],
+   'Media gedempt':yes(d.muted),'Microfoon gedempt':yes(d.micOff),'Babyfoonvenster':t.baby?'Open':'Gesloten'
+  }))
+ }
+ return {draw,version:()=>version}
+}
 export function tablet(body,s,api,toast){
  const buttons=(pairs)=>Object.entries(pairs).map(([op,text])=>`<button class="soft" data-op="${op}">${text}</button>`).join('')
  body.innerHTML=`<div class="grid tabletGrid"><section class="panel stack">
@@ -18,7 +99,13 @@ export function tablet(body,s,api,toast){
  <p>Open de Kooijklok-app en vul daar de code in. Zodra je koppelt, vervalt de toegang van de vorige tablet.</p>
  <button id="makecode">Koppelcode maken</button><strong id="pin"></strong>
  <details><summary>Browser gebruiken</summary><p>Open deze beheerpagina op het apparaat dat de klok moet tonen. Dit vervangt de appkoppeling.</p>${s.device?'<a href="/">Klok bekijken</a>':'<button id="generate">Deze browser als klok koppelen</button>'}</details>
- <button class="danger" id="unpair" ${s.paired?'':'hidden'}>Tablet loskoppelen</button></section></div></div>`
+ <button class="danger" id="unpair" ${s.paired?'':'hidden'}>Tablet loskoppelen</button></section></div></div>
+ <section class="panel stack telemetryPanel"><h2>Tabletgegevens</h2><small id="measured"></small><div id="telemetry"></div></section>
+ <section class="panel stack telemetryPanel"><div class="row wide"><h2>Logboek van Kooijklok</h2><button id="exportLog" disabled>Alles downloaden (.txt)</button></div>
+ <small>Laatste 500 gebeurtenissen van de app, nieuwste bovenaan. De download bevat ook regels buiten je zoekopdracht.</small>
+ <label>Zoeken in het logboek<input type="search" id="eventFilter" placeholder="Bijvoorbeeld voeding"></label>
+ <small id="eventCount"></small><pre id="eventText" tabindex="0">Logboek ophalen…</pre></section>`
+ const info=diagnostics(body)
  const el=id=>body.querySelector('#'+id)
  let done=false,timer,expiry,init=false,last='',stale,sequence=0
  const frame=el('frame'),dialog=el('largeFrame'),big=dialog.querySelector('img')
@@ -60,7 +147,8 @@ export function tablet(body,s,api,toast){
  try{
  if(document.hidden||done)return
  const seq=++sequence
- const {stats:t,age,pending,frameId,jpeg}=await api('tablet-status',{watch:true,last});if(done||seq!==sequence||document.hidden)return
+ const res=await api('tablet-status',{watch:true,last,logId:info.version()});const {stats:t,age,pending,frameId,jpeg}=res;if(done||seq!==sequence||document.hidden)return
+ info.draw(t,age,res)
  draw(t,age,frameId,jpeg)
  const online=t&&age<=45
  el('connection').textContent=t?(online?'Online':'Offline')+' · '+age+' s geleden'+(pending?' · opdracht wacht':''):s.paired?'Gekoppeld · wacht op app':'Wacht op de tablet'
@@ -71,7 +159,7 @@ export function tablet(body,s,api,toast){
  el('details').textContent=[{clock:'Klok',map:'Taxikaart',alert:'Aankomstwaarschuwing',taxi:'Afstand',photo:'Foto',message:'Klok met bericht',night:'Nachtstand',background:'App op achtergrond',offline:'Lokale klok'}[t.screen],{auto:'Rooster',wake:'Altijd aan',dark:'Zwart'}[t.mode],t.battery+'% accu'+(t.charging?' (laadt op)':''),t.locked?'Aanraking geblokkeerd':'Aanraking vrij','Volume '+t.volume+'%','Licht '+t.brightness+'%',t.baby?'Babyfoonvenster open':''].filter(Boolean).join(' · ')
  if(!init){body.querySelectorAll('[data-setting]').forEach(x=>x.value=t[x.dataset.setting]);init=true}
  }else el('details').textContent=''
- }catch(e){if(!done){clearFrame('Geen verbinding');el('connection').textContent=e.message}}
+ }catch(e){if(!done){clearFrame('Geen verbinding');el('measured').textContent='Geen verbinding · laatste gegevens kunnen verouderd zijn';el('connection').textContent=e.message}}
  if(!done&&!document.hidden)timer=setTimeout(poll,2000)
  }
  function visibility(){
