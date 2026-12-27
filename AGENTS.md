@@ -49,7 +49,7 @@ adb shell input keyevent KEYCODE_HOME
 
 ### Geïnstalleerde versie op 27 december 2026
 
-De A10 draait 1.11 (versionCode 12). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode. De lokale map Klok19 bevat de menuwijzigingen van 1.10 en 1.11. De Android-code op GitHub stond bij deze documentatie-update nog op 1.9. Installeer geen oudere build over 1.11.
+Versie 1.12 (versionCode 13) volgt op 1.11 (versionCode 12). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
 
 ### Volumetoetsen vanaf 1.11
 
@@ -165,7 +165,11 @@ adb shell dumpsys accessibility | grep -E 'Bound services:|Enabled services:'
 - Controleer of Home naar `nl.kooijklok.app/.Main` wijst. De klok moet vanzelf vooraan staan en het scherm wakker houden. Bij **Bound services** moet **Kooijklok randgebaren** staan. Alleen een vermelding bij **Enabled services** is onvoldoende. Controleer bij problemen eerst **Background Manage**.
 - Test op het apparaat met een vinger. Tik op het scherm en veeg vanaf boven, onder en beide zijkanten. Er mogen geen balken verschijnen. Controleer dat **+ − + − + −** het beheer opent en bij herhaling weer vergrendelt. Herhaal de veegtest. Deze combinatie is op de A10 na herstart getest.
 - Controleer in **Beheer → Tablet** de actuele status, acculading en blokkering. Kies **Rooster volgen**. In **Beheer → Scherm** bepaalt de beheerder of het nachtinterval actief is. Behoud de gekozen tijden en aan/uit-instelling. Bij deze installatie stond het rooster uit met 22.00–07.00 als opgeslagen tijden. Overdag blijft de klok wakker. De nachtstand toont zwart op minimale helderheid en laat het paneel technisch aan.
-- Test de babyfoon uitsluitend met passende toestemming en zorgafspraken. Start lokaal via het volumemenu. Kies daarna op de telefoon **Beheer → Babyfoon → Meekijken**. De rode stopknop blijft bereikbaar. De sessie stopt bij het verlaten van de app of bij nachtstand. Er is geen automatische camerastart.
+- Test de babyfoon uitsluitend met passende toestemming en zorgafspraken. Start lokaal via het volumemenu. Kies daarna op de telefoon **Beheer → Babyfoon → Meekijken**. De rode stopknop blijft bereikbaar. De sessie stopt bij het verlaten van de app en bij nachtstand, met de hieronder beschreven uitzondering. Er is geen automatische camerastart.
+
+### Beeld en geluid gedurende 24 uur (1.12)
+
+Kies lokaal via `--++--` de laatste optie **Beeld en geluid · 24 uur**. Bevestig alleen met toestemming voor camera en microfoon, ook tijdens de geplande nachtstand. Alleen deze keuze loopt door tijdens het nachtrooster. De klok wordt donker en de camerabalk en rode stopknop blijven zichtbaar. Handmatig donker zetten, stoppen, verlaten van de app en herstart beëindigen de sessie. Geen automatische camerastart. Zorg voor netvoeding. Controleer in Beheer de eindtijd. De tablet geeft `#video=1440` door en de server accepteert deze duur alleen voor de gekoppelde tablet. Standaardvideo blijft maximaal 8 uur. Alleen geluid blijft afzonderlijk instelbaar.
 
 ### Zorgmodus met alleen geluid (versie 1.4)
 
