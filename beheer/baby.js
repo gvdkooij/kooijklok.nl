@@ -1,4 +1,4 @@
-import {monitor} from './live.js?v=10'
+import {monitor} from './live.js?v=11'
 async function api(action,data){
  if(action==='signal'&&data?.op==='open'&&['#video=1440','#video=2880'].includes(location.hash)&&data.minutes===0){
   data={...data,videoMinutes:Number(location.hash.slice(7))}
