@@ -2,7 +2,7 @@ import {ridePanel} from './rides.js'
 import {tablet} from './tablet.js?v=2'
 import {diagnostic,panels} from './diagnose.js?v=5'
 import {events,eventLabel} from '../display.js'
-import {monitor} from './live.js?v=4'
+import {monitor} from './live.js?v=6'
 const $=q=>document.querySelector(q), root=$('#root'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const list=o=>Object.entries(o||{}),count=o=>list(o).length
 const names=['Overzicht','Scherm','Agenda','Albums','Planning','Babyfoon','Tablet','Account']
