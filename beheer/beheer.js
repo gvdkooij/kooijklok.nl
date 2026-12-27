@@ -108,7 +108,28 @@ function render(i=page){
  }
  if(i===8)stop=ownTracks(body)
  if(i===4)planning(body)
- if(i===5)stop=monitor(body,api,toast)
+ if(i===5){
+  stop=monitor(body,api,toast)
+  const panel=document.createElement('section')
+  panel.className='panel stack'
+  panel.innerHTML=`<h2>Kijken op één telefoon</h2><p>Open <strong>kooijklok.nl/kijk/</strong> in Safari op de telefoon. Vul daar één keer de kijkcode in. De gekoppelde browser mag een jaar meekijken en luisteren tijdens actieve sessies. Een nieuwe koppeling vervangt de vorige.</p>
+   <strong role="status">Koppeling controleren…</strong>
+   <button type="button">Kijkcode maken</button><button type="button" class="danger">Kijktoegang intrekken</button>`
+  body.firstElementChild.children[0].after(panel)
+  const info=panel.querySelector('[role=status]'),[make,revoke]=panel.querySelectorAll('button')
+  let changed=false
+  api('kijk-status',{}).then(v=>{if(!changed)info.textContent=v.paired?'Telefoon gekoppeld':'Nog geen telefoon gekoppeld'}).catch(()=>{})
+  make.onclick=()=>run(async()=>{
+   changed=true
+   const {pin}=await api('kijk-code',{})
+   const msg='Kijkcode '+pin+' · 10 minuten geldig'
+   info.textContent=msg
+   setTimeout(()=>{if(info.textContent===msg)info.textContent='Kijkcode verlopen'},600000)
+  })
+  revoke.onclick=()=>{if(confirm('De kijktoegang en openstaande code intrekken?'))run(async()=>{
+   changed=true;await api('kijk-revoke',{});info.textContent='Toegang ingetrokken'
+  })}
+ }
  if(i===6)stop=tablet(body,s,api,toast)
  if(i===7)body.innerHTML=`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
 }
