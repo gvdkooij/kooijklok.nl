@@ -49,7 +49,11 @@ adb shell input keyevent KEYCODE_HOME
 
 ### Geïnstalleerde versie op 27 december 2026
 
-Versie 1.14 (versionCode 15) volgt op 1.13 (versionCode 14). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
+Versie 1.15 (versionCode 16) volgt op 1.14 (versionCode 15). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
+
+### Dockstatus vanaf 1.15
+
+Op de A10 kan Smart tablet dock via bluetooth verbonden zijn terwijl de fabrikant voor de contactpinnen 0 rapporteert. Toon action_pogo_pin_connect_bluetooth_status en action_pogo_pin_connect_status afzonderlijk in Beheer en het app-logboek. Bij 1.14 beschrijft dockReady alleen de contacten. Netstroom bewijst geen dockverbinding. Bluetooth bevestigt geen fysieke plaatsing of ledcontrole. Houd de aansturing van de leds gescheiden van deze status. Laat Phone calls uit en Media audio aan.
 
 ### Tabletgegevens en logboek vanaf 1.14
 
