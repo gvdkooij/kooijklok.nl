@@ -1,6 +1,7 @@
 const el=s=>document.querySelector(s)
 const video=el('video'),form=el('form'),play=el('#play'),retry=el('#retry'),stop=el('#stop')
 const say=text=>el('#status').textContent=text
+let soundTimer
 let epoch=0,pc,id,viewer,poll,timeout,only,started=false
 async function api(action,data={}){
  const res=await fetch('/api.php?do=kijk-'+action,{method:'POST',headers:{'X-Klok':'1','Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(data),signal:AbortSignal.timeout(10000),keepalive:data.op==='leave'})
@@ -9,7 +10,7 @@ async function api(action,data={}){
  return value
 }
 function finish(note){
- epoch++;started=false
+ epoch++;started=false;clearInterval(soundTimer)
  clearTimeout(poll);clearTimeout(timeout)
  if(viewer)api('live',{op:'leave',id,viewer}).catch(()=>{})
  id=viewer=null
@@ -34,7 +35,26 @@ function prompt(){
 function playing(){
  if(!pc)return
  if(video.muted||video.paused)return prompt()
- play.hidden=true;say(only?'Je luistert mee.':'Je kijkt en luistert mee.')
+ play.hidden=true
+ say(only?'Geluid ingeschakeld.':'Je kijkt mee · geluid ingeschakeld.')
+ clearInterval(soundTimer)
+ const con=pc
+ let last=0,quiet=0
+ soundTimer=setInterval(async()=>{
+  if(video.paused||video.muted)return
+  try{
+   const stats=await con.getStats()
+   if(pc!==con||video.paused||video.muted)return
+   const audio=[...stats.values()].find(r=>r.type==='inbound-rtp'&&(r.kind||r.mediaType)==='audio')
+   if(audio?.packetsReceived&&!Number.isFinite(audio.totalAudioEnergy))return
+   const energy=audio?.totalAudioEnergy||0
+   if(energy>last){
+    quiet=0
+    say(only?'Geluid ontvangen.':'Je kijkt mee · geluid ontvangen.')
+   }else if(++quiet>=3)say('Geen geluid gemeten. Is het stil bij de tablet? Controleer anders de microfoon.')
+   last=energy
+  }catch{}
+ },2000)
 }
 video.onplaying=playing
 play.onclick=async()=>{
