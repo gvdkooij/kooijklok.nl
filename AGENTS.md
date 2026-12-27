@@ -53,7 +53,7 @@ Versie 1.15 (versionCode 16) volgt op 1.14 (versionCode 15). De blauwe indicator
 
 ### Dockstatus vanaf 1.15
 
-Op de A10 kan Smart tablet dock via bluetooth verbonden zijn terwijl de fabrikant voor de contactpinnen 0 rapporteert. Toon action_pogo_pin_connect_bluetooth_status en action_pogo_pin_connect_status afzonderlijk in Beheer en het app-logboek. Bij 1.14 beschrijft dockReady alleen de contacten. Netstroom bewijst geen dockverbinding. Bluetooth bevestigt geen fysieke plaatsing of ledcontrole. Houd de aansturing van de leds gescheiden van deze status. Laat Phone calls uit en Media audio aan.
+Op de A10 kan Smart tablet dock via bluetooth verbonden zijn terwijl de fabrikant voor de contactpinnen 0 rapporteert. Toon action_pogo_pin_connect_bluetooth_status en action_pogo_pin_connect_status afzonderlijk in Beheer en het app-logboek. Bij 1.14 beschrijft dockReady alleen de contacten. Op de geteste Caxilysh A10 laadt de tablet via het dock met axp2202-gpio/online=1, axp2202-usb/online=0 en USB-C no-power. Android rapporteert daarbij netstroom en de POGO-vlag kan 0 zijn. Leid in Beheer bij dit model dockvoeding af uit netstroom plus bluetooth van het dock of de POGO-vlag. Benoem de afleiding. Bij USB of alleen bluetooth geen dockvoeding aannemen. De melding Dockcontacten in het app-logboek van 1.15 betreft uitsluitend de POGO-vlag. Bluetooth bevestigt geen fysieke plaatsing of ledcontrole. Houd de aansturing van de leds gescheiden van deze status. Laat Phone calls uit en Media audio aan.
 
 ### Tabletgegevens en logboek vanaf 1.14
 
