@@ -112,23 +112,53 @@ function render(i=page){
   stop=monitor(body,api,toast)
   const panel=document.createElement('section')
   panel.className='panel stack'
-  panel.innerHTML=`<h2>Kijken op één telefoon</h2><p>Open <strong>kooijklok.nl/kijk/</strong> in Safari op de telefoon. Vul daar één keer de kijkcode in. De gekoppelde browser mag een jaar meekijken en luisteren tijdens actieve sessies. Een nieuwe koppeling vervangt de vorige.</p>
-   <strong role="status">Koppeling controleren…</strong>
-   <button type="button">Kijkcode maken</button><button type="button" class="danger">Kijktoegang intrekken</button>`
+  panel.innerHTML=`<h2>Telefoons koppelen</h2>
+   <p>Open <strong>kooijklok.nl/kijk/</strong> op iedere telefoon en vul de eigen code één keer in. De koppeling blijft maximaal een jaar geldig. Maximaal vier telefoons kunnen tegelijk kijken of luisteren.</p>
+   <div id="devices" class="stack"></div>
+   <label>Naam van de telefoon<input maxlength="48" placeholder="Bijvoorbeeld iPhone van papa"></label>
+   <button type="button">Kijkcode maken</button>
+   <strong role="status"></strong>
+   <button type="button" class="quiet" hidden>Openstaande code intrekken</button>
+   <button type="button" class="quiet">Lijst vernieuwen</button>`
   body.firstElementChild.children[0].after(panel)
-  const info=panel.querySelector('[role=status]'),[make,revoke]=panel.querySelectorAll('button')
-  let changed=false
-  api('kijk-status',{}).then(v=>{if(!changed)info.textContent=v.paired?'Telefoon gekoppeld':'Nog geen telefoon gekoppeld'}).catch(()=>{})
+  const info=panel.querySelector('[role=status]'),[make,cancel,refreshList]=panel.querySelectorAll('button')
+  const input=panel.querySelector('input'),list=panel.querySelector('#devices')
+  let timer,seq=0
+  const clear=()=>{clearTimeout(timer);info.textContent=''}
+  async function load(){
+   const n=++seq
+   const data=await api('kijk-status',{})
+   if(n!==seq||!panel.isConnected)return
+   list.replaceChildren()
+   cancel.hidden=!data.pending
+   if(!data.pending)clear()
+   if(!data.devices.length)list.textContent='Nog geen telefoons gekoppeld.'
+   for(const device of data.devices){
+    const row=document.createElement('div'),label=document.createElement('strong'),remove=document.createElement('button')
+    row.className='stack'
+    label.textContent=device.name+' · tot '+new Date(device.until*1000).toLocaleDateString('nl-NL')
+    remove.type='button';remove.className='danger';remove.textContent='Toegang intrekken'
+    remove.onclick=()=>{if(confirm('Toegang intrekken voor '+device.name+'?'))run(async()=>{
+     await api('kijk-revoke',{device:device.id});await load()
+    })}
+    row.append(label,remove);list.append(row)
+   }
+  }
   make.onclick=()=>run(async()=>{
-   changed=true
-   const {pin}=await api('kijk-code',{})
-   const msg='Kijkcode '+pin+' · 10 minuten geldig'
-   info.textContent=msg
-   setTimeout(()=>{if(info.textContent===msg)info.textContent='Kijkcode verlopen'},600000)
+   const name=input.value.trim()
+   if(!name){input.focus();throw Error('Geef de telefoon een naam.')}
+   if(!cancel.hidden&&!confirm('De vorige openstaande code vervangen?'))return
+   const {pin}=await api('kijk-code',{name})
+   ++seq;clear();cancel.hidden=false
+   info.textContent=name+' · kijkcode '+pin+' · 10 minuten geldig'
+   input.value=''
+   timer=setTimeout(clear,600000)
   })
-  revoke.onclick=()=>{if(confirm('De kijktoegang en openstaande code intrekken?'))run(async()=>{
-   changed=true;await api('kijk-revoke',{});info.textContent='Toegang ingetrokken'
-  })}
+  cancel.onclick=()=>run(async()=>{await api('kijk-revoke',{device:'pending'});clear();await load()})
+  refreshList.onclick=()=>run(load)
+  load().catch(e=>toast(e.message,true))
+  const previous=stop
+  stop=()=>{clear();previous()}
  }
  if(i===6)stop=tablet(body,s,api,toast)
  if(i===7)body.innerHTML=`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
