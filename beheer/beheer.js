@@ -113,7 +113,7 @@ function render(i=page){
   const panel=document.createElement('section')
   panel.className='panel stack'
   panel.innerHTML=`<h2>Telefoons koppelen</h2>
-   <p>Open <strong>kooijklok.nl/kijk/</strong> op iedere telefoon en vul de eigen code één keer in. De koppeling blijft maximaal een jaar geldig. Maximaal vier telefoons kunnen tegelijk kijken of luisteren.</p>
+   <p>Open <strong>kooijklok.nl/kijk/</strong> voor beeld of <strong>kooijklok.nl/luister/</strong> voor alleen geluid. Gebruik dezelfde browser op iedere telefoon en vul de eigen code één keer in. De koppeling blijft maximaal een jaar geldig. Maximaal vier telefoons kunnen tegelijk kijken of luisteren.</p>
    <div id="devices" class="stack"></div>
    <label>Naam van de telefoon<input maxlength="48" placeholder="Bijvoorbeeld iPhone van papa"></label>
    <button type="button">Kijkcode maken</button>
@@ -141,7 +141,14 @@ function render(i=page){
     remove.onclick=()=>{if(confirm('Toegang intrekken voor '+device.name+'?'))run(async()=>{
      await api('kijk-revoke',{device:device.id});await load()
     })}
-    row.append(label,remove);list.append(row)
+    const toggle=document.createElement('button')
+    toggle.type='button';toggle.className='soft'
+    toggle.textContent=device.talk?'Terugpraten uitschakelen':'Terugpraten toestaan'
+    toggle.onclick=()=>run(async()=>{
+     if(!confirm(toggle.textContent+' voor '+device.name+'? Een actieve verbinding van deze telefoon stopt. Open daarna /luister/ opnieuw.'))return
+     await api('kijk-talk',{device:device.id,enabled:!device.talk});await load()
+    })
+    row.append(label,toggle,remove);list.append(row)
    }
   }
   make.onclick=()=>run(async()=>{
