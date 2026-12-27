@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'">
+<title>Kooijklok · Luisteren</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#092e2c;color:#fff;font:21px/1.45 system-ui;text-align:center}
+main{width:min(100%,850px);padding:20px;margin:auto;display:grid;align-content:center;gap:18px;min-height:100svh}
+h1{font-size:clamp(26px,5vw,36px);margin:0}p{margin:0;color:#d9ede8}
+button,input{font:inherit;font-weight:650;padding:18px;width:100%;border:0;border-radius:16px}
+button{color:#103b33;background:#dcfb97;cursor:pointer;font-size:25px}button:disabled{opacity:.6}
+#stop{background:transparent;color:white;border:2px solid #9bbfb8}
+input{margin:14px 0;text-align:center;letter-spacing:.15em;font-size:30px}
+video{width:100%;max-height:55svh;border-radius:16px;background:black}
+[hidden]{display:none!important}form{max-width:440px;margin:auto}
+@media(orientation:landscape) and (max-height:540px){main{grid-template-columns:55% 1fr;gap:10px;padding:10px}video{grid-column:1;grid-row:1/6;max-height:94svh}button{padding:10px;font-size:20px}main:not(:has(video:not([hidden]))){display:block}main>*{margin-bottom:6px}}
+main{max-width:520px}small,#mic,a{font-size:17px}small{color:#c5dad6}#talk[aria-pressed=true]{background:#ffcfbc;color:#761700}#mic:empty{display:none}
+</style></head>
+<body><main>
+<h1>Kooijklok</h1><p>Alleen luisteren</p>
+<p role="status" id="status">Even geduld…</p>
+<form hidden><label>Kijkcode<input required inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code"></label><button>Koppelen</button></form>
+<audio playsinline hidden></audio>
+<button hidden id="play">Geluid aanzetten</button>
+<button hidden id="retry">Opnieuw proberen</button>
+<button hidden type="button" aria-pressed="false" id="talk">Terugpraten</button>
+<p id="mic" role="status">Microfoon uit</p>
+<button hidden id="stop">Stop luisteren</button>
+<small>Laat dit tabblad open. Luisteren kan doorgaan in een andere app. Je microfoon gaat dan uit. Je telefoon kan de weergave onderbreken.</small>
+<a style="color:#daf3db" href="/kijk/">Naar meekijken</a></main><script type="module" src="/kijk/kijk.js?v=4"></script></body></html>
