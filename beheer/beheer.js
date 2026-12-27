@@ -1,8 +1,8 @@
 import {ridePanel} from './rides.js'
-import {tablet} from './tablet.js?v=5'
+import {tablet} from './tablet.js?v=6'
 import {diagnostic,panels} from './diagnose.js?v=5'
 import {events,eventLabel} from '../display.js'
-import {monitor} from './live.js?v=7'
+import {monitor} from './live.js?v=12'
 const $=q=>document.querySelector(q), root=$('#root'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const list=o=>Object.entries(o||{}),count=o=>list(o).length
 const names=['Overzicht','Scherm','Agenda','Albums','Planning','Babyfoon','Tablet','Account']
@@ -167,7 +167,7 @@ function render(i=page){
   const previous=stop
   stop=()=>{clear();previous()}
  }
- if(i===6)stop=tablet(body,s,api,toast)
+ if(i===6)stop=tablet(body,s,api,toast,monitor)
  if(i===7)body.innerHTML=`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
 }
 
