@@ -49,7 +49,7 @@ adb shell input keyevent KEYCODE_HOME
 
 ### Geïnstalleerde versie op 27 december 2026
 
-Versie 1.15 (versionCode 16) volgt op 1.14 (versionCode 15). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
+Versie 1.16 (versionCode 17) volgt op 1.15 (versionCode 16). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
 
 ### Dockstatus vanaf 1.15
 
@@ -207,7 +207,9 @@ Beheer → Babyfoon → Telefoons koppelen → Terugpraten toestaan per telefoon
 
 ### Voorvertoning in Beheer
 
-Vanaf appversie 1.1 toont **Beheer → Tablet** een afbeelding van het klokvenster zodra het tabblad zichtbaar is. Wacht bij de eerste keer tot circa 15 seconden. Controleer of het ontvangsttijdstip vervolgens om de paar seconden verandert en of **Vergroten** werkt. De app tekent uitsluitend het eigen klokvenster. Bij nachtstand, babyfoon of verlies van focus zie je een statusmelding. Hiervoor is geen Android-schermdeling nodig.
+Vanaf appversie 1.1 toont **Beheer → Tablet** een afbeelding van het klokvenster zodra het tabblad zichtbaar is. Wacht bij de eerste keer tot circa 15 seconden. Controleer of het ontvangsttijdstip vervolgens om de paar seconden verandert en of **Vergroten** werkt. De app tekent uitsluitend het eigen klokvenster. Bij nachtstand of verlies van focus zie je een statusmelding. Vanaf versie 1.16 blijft tijdens een babyfoonsessie de gewone klokvoorvertoning beschikbaar. Teken uitsluitend de afzonderlijke klokweergave (of lokale klok), nooit het volledige venster, de camerabalk of het Android-scherm. Tijdens de babyfoon accepteert de server alleen als clockOnly gemarkeerde klokbeelden.
+
+In hetzelfde tabblad verschijnt bij een actieve babyfoon een afzonderlijk paneel Live babyfoon. Meekijken of Luisteren start op verzoek de bestaande beheerverbinding, ook bij nachtstand met een actieve 48-uursuitzending. Er is één beheerverbinding naast de gekoppelde telefoons. Sluiten van het paneel of verbergen van de pagina stopt de beheerverbinding. Controleer dat de tablet blijft uitzenden en dat geluidssessies geen camerabeeld geven. Hiervoor is geen Android-schermdeling nodig.
 
 De server bewaart alleen het laatste beeld in de afgeschermde tabletstatus in `klok-prive/tablet.json`. Neem dit tijdelijke bestand niet mee in back-ups. Het beeld wordt na 12 seconden niet meer getoond en bij een volgende statusupdate zonder kijker verwijderd. Houd de koppeling actief bij een app-update.
 
