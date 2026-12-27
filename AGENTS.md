@@ -49,7 +49,13 @@ adb shell input keyevent KEYCODE_HOME
 
 ### Geïnstalleerde versie op 27 december 2026
 
-Versie 1.13 (versionCode 14) volgt op 1.12 (versionCode 13). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
+Versie 1.14 (versionCode 15) volgt op 1.13 (versionCode 14). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
+
+### Tabletgegevens en logboek vanaf 1.14
+
+Beheer → Tablet toont voeding, wifi, systeem, dock, scherm en de laatste tabletpositie met meettijd en nauwkeurigheid. Op de A10 via ---+++ → Locatie en wifinaam eenmalig precieze locatie tijdens gebruik toestaan. Android-locatie moet aanstaan. Geen achtergrondtoegang. Alleen bij geopend tabletoverzicht wordt op de voorgrond een positie opgevraagd. Controleer de meettijd, de tablet kan een oude positie doorgeven. Intrekken via de Android-apprechten verwijdert de positie bij het volgende rapport. Deel geen coördinaten, SSID of apparaatrapporten in Git. Alleen de laatste positie staat in de privéstatus. Dit staat los van OwnTracks.
+
+Het eigen logboek bewaart maximaal 500 gebeurtenissen vanaf installatie van 1.14. Zoek op tekst of download alles als txt. Test telefoonbreedte, beheerlogin, ingetrokken toestemming, appversie en overdracht na installatie. Sla geen Android-systeemlog, audio, beelden, wachtwoorden of positiegeschiedenis op in het logboek.
 
 ### Volumetoetsen vanaf 1.11
 
