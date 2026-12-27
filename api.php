@@ -340,8 +340,10 @@ switch($action){
   $op=$b['op'];$id=$b['id']??'';
   if($op==='open'){
    $minutes=$b['minutes']??0;
+   $videoMinutes=$b['videoMinutes']??480;
+   if($videoMinutes!==480&&($videoMinutes!==1440||!$sender||$minutes!==0))fail('Ongeldige videoduur.',403);
    if(!in_array($minutes,[0,5,30,60,120,240,480,1440],true)||($minutes&&!$sender))fail('Ongeldige sessie.',403);
-   $v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+($minutes?:480)*60,'audioOnly'=>$minutes>0];
+   $v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+($minutes?:$videoMinutes)*60,'audioOnly'=>$minutes>0];
   }
   elseif(!$v||$id!==$v['id'])fail('Sessie afgelopen.',409);
   elseif(in_array($op,['close','pulse','offer'],true)&&$v['host']!==$session)fail('Alleen de zender kan dit wijzigen.',403);
