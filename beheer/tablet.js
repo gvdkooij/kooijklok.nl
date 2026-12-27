@@ -43,8 +43,12 @@ function diagnostics(body){
   }
   const pins=d.dockPins??(d.app==='1.14'?d.dockReady:undefined)
   const bt=d.dockBluetooth
-  const dock=pins&&bt?'Contacten en bluetooth':pins?'Via contacten':bt?'Via bluetooth':
-   pins===false&&bt===false?'Niet gedetecteerd':'Onbekend'
+  // The A10 reports its dock supply as AC even when the vendor POGO flag is zero.
+  const a10=d.model==='Caxilysh A10'
+  const inferred=a10&&d.plugged===1&&(bt===true||pins===true)
+  const power=d.plugged===8||inferred
+  const dock=power&&bt?'Laadcontacten en bluetooth':power?'Laadcontacten':bt?'Via bluetooth':pins?'Dock gedetecteerd':'Onbekend'
+  const supply=power?(d.status===2?'Laadt via dock':'Voeding via dock'):d.plugged===1||d.plugged==null?'Onbekend':'Geen dockvoeding gemeld'
   const f=d.fix
   const location=group('Locatie van de tablet',{
    'Locatietoegang':({none:'Geen toestemming',off:'Locatie uit',fine:'Precies toegestaan',coarse:'Globaal toegestaan'})[d.access]||'Wordt opgehaald',
@@ -62,7 +66,7 @@ function diagnostics(body){
   }
   area.replaceChildren(group('Accu en voeding',{
    'Accu':t.battery+'%','Laadstatus':({2:'Laadt op',3:'Ontlaadt',4:'Laadt niet',5:'Vol'})[d.status]||'Onbekend',
-   'Voeding':({0:'Geen',1:'Netstroom',2:'USB',4:'Draadloos',8:'Dock'})[d.plugged],
+   'Voeding':power?'Dock':({0:'Geen',1:'Netstroom',2:'USB',4:'Draadloos',8:'Dock'})[d.plugged],
    'Accuconditie':({1:'Onbekend',2:'Goed',3:'Oververhit',4:'Defect',5:'Overspanning',6:'Storing',7:'Te koud'})[d.health],
    'Temperatuur':d.temperature==null?null:(d.temperature/10).toLocaleString('nl-NL')+' °C',
    'Spanning':unit(d.voltage,'mV'),'Resterende lading':unit(d.mah,'mAh'),'Accutype':d.tech||'—','Spaarstand':yes(d.saving)
@@ -77,11 +81,16 @@ function diagnostics(body){
    'Warmtebelasting':['Normaal','Licht','Matig','Hoog','Kritiek','Noodstand','Uitschakelen'][d.thermal]
   }),group('Klok en dock',{
    'Dockverbinding':dock,'Dock via bluetooth':bt==null?(d.app==='1.14'?'Vanaf app 1.15':'Onbekend'):bt?'Verbonden':'Niet gedetecteerd',
-   'Dockcontacten':pins==null?'Onbekend':pins?'Verbonden':'Niet gedetecteerd',
+   'Laadcontacten':supply,
    'Scherm interactief':yes(d.awake),'Nachtstand':yes(d.nightActive),'Klok heeft focus':yes(t.focused),
    'Randen geblokkeerd':yes(d.edges),'Niet storen':({1:'Uit',2:'Prioriteit',3:'Volledig stil',4:'Alleen alarmen'})[d.dnd],
    'Media gedempt':yes(d.muted),'Microfoon gedempt':yes(d.micOff),'Babyfoonvenster':t.baby?'Open':'Gesloten'
   }))
+  if(inferred){
+   const hint=document.createElement('small')
+   hint.textContent='Dockvoeding afgeleid uit de netvoeding en dockverbinding van deze A10.'
+   area.lastElementChild.append(hint)
+  }
  }
  return {draw,version:()=>version}
 }
