@@ -1,7 +1,7 @@
-export function monitor(body,api,toast,tablet=false){
+export function monitor(body,api,toast,tablet=false,inline=false){
  body.innerHTML=tablet?`<video id="screen" autoplay muted playsinline hidden></video><span id="status"></span><div hidden><button id="send"></button><button id="watch"></button><input id="consent" type="checkbox"><button id="end"></button></div>`:`<div class="stack">
  <div class="panel stack">
- <h2>Luisteren op afstand</h2>
+ <h2>Live babyfoon</h2>
  <strong id="ready" role="status">Tablet controleren…</strong>
  <button id="watch" disabled>Luisteren</button>
  <div id="status" role="alert"></div>
@@ -11,7 +11,7 @@ export function monitor(body,api,toast,tablet=false){
  <button id="talk" hidden>Terugpraten</button><button class="danger" id="end" hidden>Verbinding stoppen</button>
  <small>Na Luisteren stoppen blijft het geluid uit tot je zelf opnieuw verbindt. Bij een korte storing probeert Beheer automatisch opnieuw te verbinden. Binnen de gekozen periode kun je opnieuw luisteren. De rode stopknop op de tablet beëindigt de hele sessie.</small>
  </div>
- <div class="panel stack"><h2>Zorgmodus starten</h2>
+ <div class="panel stack" ${inline?'hidden':''}><h2>Zorgmodus starten</h2>
  <p>Druk op de tablet op + − + − + −. Kies <b>Babyfoon starten</b>, daarna <b>Alleen geluid</b> en de gewenste duur (tot 24 uur). Bevestig ter plaatse. Geef Android zo nodig toegang tot de microfoon tijdens gebruik.</p>
  <p>De camera blijft uit bij Alleen geluid. De klok toont wanneer iemand luistert. De sessie stopt bij het verstrijken van de tijd, bij nachtstand of als je de app verlaat.</p>
  <p class="notice">Gebruik dit alleen met passende toestemming en zorgafspraken. Stop bij verzet. Sommige netwerken blokkeren de verbinding. Dit is geen alarmsysteem.</p>
@@ -307,7 +307,7 @@ export function monitor(body,api,toast,tablet=false){
   }
  }
  async function start(local){
-  if(active||disposed||local&&!check.checked)return
+  if(active||disposed||local&&(inline||!check.checked))return
   reconnect=false;attempts=0
   const epoch=++run
   active=true;host=local;watch.disabled=send.disabled=check.disabled=true;end.hidden=false
@@ -337,7 +337,7 @@ export function monitor(body,api,toast,tablet=false){
     audioOnly=!!v.audioOnly
     end.textContent=audioOnly?'Luisteren stoppen':'Verbinding stoppen'
     id=v.id;const joined=await signal('watch')
-    if(epoch!==run)return
+    if(epoch!==run){api('signal',{op:'leave',id:v.id,viewer:joined.viewer}).catch(()=>{});return}
     viewer=joined.viewer;video.muted=false
     status.textContent='Verbinding maken…'
    }
@@ -352,7 +352,7 @@ export function monitor(body,api,toast,tablet=false){
  send.onclick=()=>start(true);watch.onclick=()=>start(false);end.onclick=()=>close()
  if(tablet){check.checked=true;start(true)}else{checkReady();availability=setInterval(checkReady,5000)}
  const leave=()=>{if(active)close()}
- const hide=()=>{if(document.hidden&&host)leave()}
+ const hide=()=>{if(document.hidden&&(host||inline))leave()}
  window.addEventListener('pagehide',leave);document.addEventListener('visibilitychange',hide)
  return ()=>{disposed=true;clearInterval(availability);leave();window.removeEventListener('pagehide',leave);document.removeEventListener('visibilitychange',hide)}
 }
