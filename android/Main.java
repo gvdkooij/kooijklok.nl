@@ -533,7 +533,14 @@ public class Main extends Activity {
   }catch(Exception ignored){}
   boolean watching=front&&SystemClock.elapsedRealtime()<previewUntil;
   try{
-   state("Dock",isDocked()?"aangesloten":"los");
+   if(a10){
+    int pins=dockFlag("action_pogo_pin_connect_status");
+    int bt=dockFlag("action_pogo_pin_connect_bluetooth_status");
+    if(pins>=0)data.put("dockPins",pins==1);
+    if(bt>=0)data.put("dockBluetooth",bt==1);
+    state("Dockcontacten",dockLabel(pins));
+    state("Dock via bluetooth",dockLabel(bt));
+   }
    state("Scherm",night?"nacht":"dag");
    state("App",front?"voorgrond":"achtergrond");
    state("Laden",bat.isCharging()?"ja":"nee");
@@ -630,6 +637,13 @@ public class Main extends Activity {
    connected=active;
   }
  };
+ private int dockFlag(String name){
+  try{
+   int flag=android.provider.Settings.System.getInt(getContentResolver(),name,-1);
+   return flag==1||flag==0?flag:-1;
+  }catch(SecurityException ex){return -1;}
+ }
+ private String dockLabel(int flag){return flag==1?"verbonden":flag==0?"niet gedetecteerd":"onbekend";}
  private boolean isDocked(){
   try{return a10&&android.provider.Settings.System.getInt(getContentResolver(),"action_pogo_pin_connect_status",0)==1;}
   catch(SecurityException e){return false;}
