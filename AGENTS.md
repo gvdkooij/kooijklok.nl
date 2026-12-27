@@ -21,14 +21,13 @@ export KLOK_OUT="$HOME/Kooijklok-build"
 sh android/build.sh
 ```
 
-Bij een afwijkende SDK-indeling kun je `ANDROID_JAR` en `BUILD_TOOLS` als absolute paden opgeven. Het script controleert de handtekening. Vergelijk de SHA-256 van het **certificaat** met `75b6f9086c2f1a50a8569c72dea645fa041e15fb24a4832f8fe2c33dc16bbfa6`. Stop bij een afwijking. Verwijder de bestaande app niet om een fout met de handtekening te verhelpen.
+Bij een afwijkende SDK-indeling kun je `ANDROID_JAR` en `BUILD_TOOLS` als absolute paden opgeven. Het script controleert de handtekening. Vergelijk vóór iedere update de certificaten van de geïnstalleerde APK en de nieuwe build. De oude installatie tot en met 1.7 had als SHA-256 `75b6f9086c2f1a50a8569c72dea645fa041e15fb24a4832f8fe2c33dc16bbfa6`. Voor de huidige A10 geldt de nieuwe vingerafdruk hieronder. Stop als de nieuwe APK anders is ondertekend dan de geïnstalleerde APK. Verwijder de bestaande app niet om een fout met de handtekening te verhelpen.
 
 ### Ondertekening na een nieuwe Mac-installatie
 
 Bewaar de sleutel en het wachtwoordbestand buiten de repository en maak vóór ingebruikname een beveiligde back-up buiten de Mac. Controleer of de back-up terug te lezen is. Een APK bevat alleen het openbare certificaat. Een nieuwe privésleutel geeft geen toegang tot updates van eerder geïnstalleerde apps.
 
-- Bestaande installaties met de oorspronkelijke sleutel houden de hierboven genoemde certificaatvingerafdruk.
-- Voor nieuwe installaties is een afzonderlijke Kooijklok 1.8-build voorbereid met certificaat-SHA-256 `4d20203b99e571a54b1187934c86b513727aad415a5aa5f5f433a185719b76b7`. Gebruik deze alleen voor een nieuwe installatie of een update met hetzelfde certificaat. De ondertekende APK en sleutel staan buiten GitHub.
+- Op 27 december 2026 is 1.7 met toestemming vervangen door 1.9 en opnieuw gekoppeld. Updates naar 1.10 en 1.11 behielden de koppeling. De huidige A10 gebruikt certificaat-SHA-256 `4d20203b99e571a54b1187934c86b513727aad415a5aa5f5f433a185719b76b7`. Gebruik deze alleen voor een nieuwe installatie of een update met hetzelfde certificaat. De ondertekende APK en sleutel staan buiten GitHub.
 - Vergelijk bij een update altijd eerst het certificaat van de geïnstalleerde APK met dat van de nieuwe APK. Stop bij verschil. Verwijder geen bestaande klok of koppeling zonder uitdrukkelijke toestemming.
 - Bij de geïntegreerde versie 1.8 regelt Kooijklok zelf het docklicht en, met toegang tot **Niet storen**, de meldingen. Test beide functies na installatie. Laat op oudere installaties een bestaande hulpapp **Docklicht uit** op **Allowed** staan totdat de ingebouwde regeling aantoonbaar werkt.
 
@@ -47,6 +46,25 @@ adb shell input keyevent KEYCODE_HOME
 
 3. Sluit de eenmalige uitleg over volledig scherm met **Got it**. Open de app via Home zodat Android één klokvenster gebruikt. Bij twee klokvensters kan Beheer ten onrechte ‘App op achtergrond’ melden. Herstart dan de tablet.
 4. Log op telefoon of laptop in bij [Beheer → Tablet](https://kooijklok.nl/beheer/#tablet). Kies **Koppelcode maken**. Typ de acht cijfers binnen vijf minuten op de tablet en kies **Koppelen**. De code is eenmalig. Gebruik op de beheertelefoon geen browserkoppeling. Controleer na circa tien seconden of de tablet online komt. Bij trage wifi kan de lokale klok eerst verschijnen.
+
+### Geïnstalleerde versie op 27 december 2026
+
+De A10 draait 1.11 (versionCode 12). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode. De lokale map Klok19 bevat de menuwijzigingen van 1.10 en 1.11. De Android-code op GitHub stond bij deze documentatie-update nog op 1.9. Installeer geen oudere build over 1.11.
+
+### Volumetoetsen vanaf 1.11
+
+Druk zes keer kort op volume omhoog (+) of omlaag (-), met minder dan 1,8 seconde tussen de toetsen. Begin op de klok.
+
+- `+-+-+-` opent beheer en sluit een geopend beheermenu.
+- `+++---` opent Android-wifi.
+- `---+++` opent technisch beheer met ADB en Tailscale.
+- `++--++` toont batterij en voeding.
+- `--++--` opent de babyfoonkeuze met afzonderlijke toestemming. Bij een actieve sessie verschijnt beheer met de stopknop.
+- `+--++-` opent de schuifregelaars voor helderheid en mediavolume.
+
+### Wifi toevoegen vanaf versie 1.10
+
+Druk + − + − + − en kies **Wifi-netwerk toevoegen**. Kies in Android een zichtbaar netwerk of gebruik **Netwerk toevoegen** voor een verborgen netwerk. Voer het wachtwoord alleen in Android in. Ga met Terug naar de klok en controleer de blokkering. Het beheermenu sluit na 30 seconden.
 
 ## 3. Automatisch starten en alle schermranden blokkeren
 
@@ -81,6 +99,8 @@ Test op de Pixel ook met wifi uit en mobiele data aan. Laat wifi op de tablet aa
 
 **Bij uitval na een herstart** controleer je eerst op de tablet of via USB of Tailscale verbonden is en draadloze foutopsporing nog aanstaat. Controleer de actuele poort vóór je opnieuw koppelt. Always-on VPN garandeert geen actieve ADB-verbinding. Als beide routes wegvallen, kan bediening op locatie nodig zijn. Bewaar IP-adressen, koppelcodes en apparaat-ID’s buiten Git.
 
+Na uitval door een lege accu stond op deze A10 `adb_wifi_enabled` op 0. Ook na een gewone herstart was de oude poort onbereikbaar. Een recente accustand in Beheer of een online Tailscale-verbinding bewijst geen ADB-toegang. Controleer via USB met `adb shell settings get global adb_wifi_enabled`. Op het vertrouwde netwerk werkte `adb shell settings put global adb_wifi_enabled 1` via USB. Lees de nieuwe poort in Android af of zoek in `adb shell logcat -d -s adbd` naar de meest recente melding ‘adb wifi started on port’. Test wifi en Tailscale afzonderlijk. De bestaande koppeling bleef behouden. Automatisch herstel na een herstart is niet ingesteld.
+
 ### Meldingen uit op iedere A10
 
 Stel dit in bij iedere installatie en na een fabrieksreset. Controleer het opnieuw na een update. Laat de klok, de randgebaren, de zorgmodus en de dockregeling actief. Verander het mediavolume niet.
@@ -106,17 +126,23 @@ Controleer of de klok na een herstart dag, datum en wijzers toont. De app toont 
 
 ### Automatisch docklicht vanaf versie 1.6
 
+**Alleen een echte, ingeschakelde taximelding mag de leds aanzetten.** Ook na stroomherstel of een herstart moeten ze donker blijven, zonder korte flits. Stuur bij herstel uitsluitend initialisatie- en uitcommando’s. Gebruik geen aan-uitcyclus, Ledproef of de knop **Test dockled**. Controleer de verlichting op het dock zelf. Als niemand kan kijken, vermeld dan dat de fysieke toestand onbekend is.
+
+Op 26 december 2026 zag de gebruiker de leds branden terwijl het dock herhaaldelijk `030200fd` (uit) meldde. Bij een eenmalige proef stuurden we kort ‘aan’ en daarna tweemaal ‘uit’. De gemelde stand veranderde van uit naar aan en terug naar uit. Het fysieke resultaat is niet bevestigd. De tijdelijke testapp is verwijderd. Herhaal deze proef niet en bouw haar niet in als herstelactie.
+
 Op de Caxilysh A10 met Android 14 stuurt de gekoppelde klok bij het herkennen van het dock het commando voor Light effects uit en herhaalt dit eenmalig na circa vijf seconden. Dit werkt via de normale fabrikanttoestemming `com.android.server.permission.POGO_PIN_SERVICE`. Bij een andere tablet eerst de ondersteuning controleren. De app stuurt op andere modellen geen dockcommando.
 
-Controleer ook bij terugkeer van de netvoeding terwijl USB aangesloten blijft. De geïntegreerde versie 1.8 reageert op wijzigingen van de voedingsbron, herhaalt het uitcommando na 1,5 en 5 seconden en stuurt het tijdens de dockverbinding iedere 30 seconden opnieuw. Een korte flits bij het inschakelen blijft mogelijk. Test bij voldoende acculading, zonder de klok geforceerd te stoppen.
+Controleer ook bij terugkeer van de netvoeding terwijl USB aangesloten blijft. De geïntegreerde versie 1.8 reageert op wijzigingen van de voedingsbron, herhaalt het uitcommando na 1,5 en 5 seconden en stuurt het tijdens de dockverbinding iedere 30 seconden opnieuw. Een flits bij het inschakelen blijft technisch mogelijk en geldt als een onopgelost probleem. Test bij voldoende acculading, zonder de klok geforceerd te stoppen.
 
-Controleer na een herstart het licht op het station zelf. Het Android-menu kan nog een oude stand tonen. De tablet kan het licht pas uitschakelen zodra de klok draait en het dock herkend wordt. Controleer met `adb shell logcat -d -s KooijklokDock:I` of de app het verzoek heeft verstuurd. Op de geteste firmware meldt PogoPinService in het statusbericht `030200fd` voor uit en `030100fe` voor aan. Gebruik bij problemen de handmatige schakelaar in stap 5 van sectie 3. Vermijd geforceerd stoppen van de app omdat dat de dienst voor randgebaren kan uitschakelen.
+Controleer na een herstart het licht op het station zelf. Het Android-menu kan nog een oude stand tonen. De tablet kan het licht pas uitschakelen zodra de klok draait en het dock herkend wordt. Controleer met `adb shell logcat -d -s KooijklokDock:I` of de app het verzoek heeft verstuurd. Op de geteste firmware meldt PogoPinService in het statusbericht `030200fd` voor uit en `030100fe` voor aan. Zet de handmatige schakelaar in stap 5 van sectie 3 alleen uit als hij aan staat. Vermijd geforceerd stoppen van de app omdat dat de dienst voor randgebaren kan uitschakelen.
+
+Bij een korte stroomonderbreking kan Android verbonden blijven melden terwijl het dock steeds initialisatie vraagt (herhaald 0110 zonder 0111). Alleen ‘uit’ sturen helpt dan niet. Op de A10 met klok 1.7 gebruikt Docklicht uit 1.2 het lokale dockadres uit `Docklicht/assets/dock-address` (12 kleine hextekens, zonder scheidingstekens, privé houden). Bij uitblijven van een ledantwoord na 1,2 seconde met voeding en dockverbinding initialiseert de hulpapp de verbinding opnieuw en stuurt 400 ms later ‘uit’. Controleer na een korte én langere stroomonderbreking de fysieke led en de status 030200fd. Controleer bij vervanging van het dock het adres. Neem dit herstel eerst over in de geïntegreerde versie voordat de hulpapp vervalt.
 
 ### Blauwe dockled bij de taxi
 
-Ga naar **Beheer → OwnTracks → Taximelding**. Kies **Blauwe dockled bij ‘Taxi dichtbij’** en druk op **Taximelding opslaan**. De led gebruikt dezelfde afstand, tijdvakken en verse meting als het belsignaal. Een nieuwe aankomst geeft drie blauwe pulsen van twee seconden met telkens drie seconden pauze. De led blijft uit bij nachtstand, babyfoon en een offline klok. **Test dockled** vraagt alleen de drie pulsen aan, ook als het vinkje uitstaat. De test wijzigt geen ritgegevens. Controleer het dock zelf.
+Ga naar **Beheer → OwnTracks → Taximelding**. Kies **Blauwe dockled bij ‘Taxi dichtbij’** en druk op **Taximelding opslaan**. De led gebruikt dezelfde afstand, tijdvakken en verse meting als het belsignaal. Een nieuwe aankomst geeft drie blauwe pulsen van twee seconden met telkens drie seconden pauze. De led blijft uit bij nachtstand, babyfoon en een offline klok. Gebruik **Test dockled** niet. Deze knop activeert de pulsen ook als het vinkje uitstaat. Controleer het dock zelf.
 
-De bestaande installatie met klok 1.7 gebruikt de gekoppelde hulpapp Docklicht uit 1.1. Die haalt uitsluitend een tijdelijk signaal op via HTTPS. De server bewaart de koppeling in klok-prive/dock-auth.json. Na vervanging van de gekoppelde klok vervalt die toegang. Voor nieuwe installaties met de geïntegreerde versie 1.8 loopt het signaal via tablet-pulse. Gebruik nooit twee actieve ledregelaars tegelijk. Zet voor een herinstallatie de sleutel en het wachtwoordbestand veilig apart.
+De eerdere installatie met klok 1.7 gebruikte de gekoppelde hulpapp Docklicht uit 1.2. Die haalt uitsluitend een tijdelijk signaal op via HTTPS. De server bewaart de koppeling in klok-prive/dock-auth.json. Na vervanging van de gekoppelde klok vervalt die toegang. Voor nieuwe installaties met de geïntegreerde versie 1.8 loopt het signaal via tablet-pulse. Op de A10 bleef Docklicht uit 1.2 na de overstap geïnstalleerd voor herstel na stroomuitval. Laat alleen de klok taxipulsen regelen. Controleer mogelijke interferentie van periodieke uitcommando’s en verwijder de hulpapp pas als het herstel in de klok is getest. Zet voor een herinstallatie de sleutel en het wachtwoordbestand veilig apart.
 
 ## 4. Test na een echte herstart
 
@@ -146,6 +172,16 @@ adb shell dumpsys accessibility | grep -E 'Bound services:|Enabled services:'
 Start uitsluitend op de tablet met de volumereeks, kies **Babyfoon starten → Alleen geluid** en kies 5 of 30 minuten of 1, 2, 4 of 8 uur, of **24 uur**. Bevestig ter plaatse met passende toestemming en zorgafspraken. Sta alleen de microfoon toe tijdens gebruik. Bij deze keuze wordt cameratoegang geweigerd. De sessie start nooit vanzelf bij het opstarten.
 
 Open op een ander apparaat **Beheer → Babyfoon → Luisteren**. Gebruik **Terugpraten** als je je eigen microfoon wilt inschakelen. **Luisteren stoppen** stopt het luisteren en laat de lokale sessie beschikbaar. Zolang niemand is verbonden blijft de audiotrack gedempt. Zonder luisteraar verdwijnt de brede balk en staat rechtsonder een kleine knop met eindtijd en **Stoppen**. Tijdens het luisteren verschijnen de melding en de rode knop **Stop geluid**. Beide stopknoppen beëindigen de hele sessie. Controleer bij de installatie ook de eindtijd en het opnieuw verbinden. Verbindingsverlies wordt op de geopende beheerpagina gemeld. Bij korte onderbrekingen probeert Beheer alleen de actieve luisterverbinding te herstellen. Na bewust stoppen blijft de verbinding uit. Bij langdurige storing kan opnieuw starten op de tablet nodig zijn. Dit is geen alarmsysteem.
+
+### Eenvoudig meekijken op de telefoon
+
+- Gebruik de vaste link [kooijklok.nl/kijk/](https://kooijklok.nl/kijk/) in dezelfde gewone Safari-browser op de iPhone. Maak er een bladwijzer van. Geen beheerlogin en geen code bij elk bezoek.
+- Kies voor de eerste koppeling **Beheer → Babyfoon → Kijkcode maken**. Voer de acht cijfers binnen tien minuten op de kijkpagina in. Na zes onjuiste pogingen is een nieuwe code nodig. Deel geen code in een URL, log of repository.
+- Er is één gekoppelde kijkbrowser. De beveiligde HttpOnly-cookie geldt maximaal een jaar. Na wissen van websitegegevens, een andere browser, verlopen of intrekken is opnieuw koppelen nodig. Een nieuwe geslaagde koppeling vervangt de vorige. **Kijktoegang intrekken** maakt ook de openstaande code ongeldig en verwijdert de gekoppelde kijker uit de sessie.
+- De kijkpagina ontvangt alleen. Ze geeft geen toegang tot Beheer, terugpraten of het starten van camera en microfoon. Eerst lokaal op de tablet starten met toestemming. Zonder uitzending wacht de geopende pagina. Bij alleen geluid is er geen beeld. Als automatisch geluid wordt geblokkeerd, tik op **Geluid aanzetten** of **Afspelen met geluid**. Stoppen of de pagina verbergen beëindigt het kijken. De tablet houdt de eigen stopknop.
+- Er kan één kijker tegelijk verbonden zijn. Een nieuwe kijker kan de vorige vervangen. Sluit voor een test de andere kijkverbinding. De verbinding gebruikt WebRTC met STUN. Er is geen TURN-server geïnstalleerd. Op andere netwerken kan een directe verbinding mislukken.
+- Werkt Chrome op de Mac wel en de Pixel op dezelfde wifi niet? Controleer in Android 17 de machtiging **Lokaal netwerk** voor Chrome. Op de Pixel 9 Pro XL mislukten STUN-pakketten ondanks succesvolle signalering. Na toestemming voor Chrome werkte Meekijken in Beheer. Deze machtiging geldt voor heel Chrome. Test eerst zonder netwerk- of firewallwijzigingen.
+- Techniek: kijk/index.html, kijk/kijk.js, api.php (kijk-*), beheer/beheer.js en privébestand klok-prive/kijk.json. Bescherm dit bestand bij back-ups. Controleer na publicatie dat een ongekoppelde browser geen sessiegegevens krijgt. De koppeling, intrekking en rechten zijn met testgegevens getest en automatisch videobeeld met een synthetische Chrome-stream. De echte iPhone is nog niet getest.
 
 ### Voorvertoning in Beheer
 
