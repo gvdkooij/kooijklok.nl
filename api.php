@@ -107,6 +107,42 @@ function login(){
 $session=digest($_COOKIE['__Host-beheer']??'');
 $admin=($a['sessions'][$session]??0)>$now;
 $device=isset($a['device'])&&hash_equals($a['device'],digest($_COOKIE['__Host-klok']??''));
+// One paired browser, restricted to receiving an existing session.
+$watchOnly=false;
+if(str_starts_with($action,'kijk-')){
+ $k=getj('kijk.json');
+ $hash=digest($_COOKIE['__Host-kijk']??'');
+ $known=($k['until']??0)>$now&&hash_equals($k['hash']??'',$hash);
+ if(in_array($action,['kijk-code','kijk-status','kijk-revoke'],true)){
+  if(!$admin)fail('Log in bij beheer.',403);
+  if($action==='kijk-status')out(['paired'=>($k['until']??0)>$now]);
+  if($action==='kijk-code'){
+   $pin=(string)random_int(10000000,99999999);
+   $k['pending']=['hash'=>digest($pin),'until'=>$now+600,'tries'=>0];
+   savej('kijk.json',$k);out(['pin'=>$pin]);
+  }
+ }
+ if($action==='kijk-pair'||$action==='kijk-revoke'){
+  if($action==='kijk-pair'){
+   if(($k['pending']['until']??0)<=$now||$k['pending']['tries']>=6)fail('Vraag een nieuwe kijkcode.',403);
+   if(!is_string($b['pin']??null)||!hash_equals($k['pending']['hash'],digest($b['pin']))){
+    $k['pending']['tries']++;savej('kijk.json',$k);fail('Controleer de kijkcode.',403);
+   }
+  }
+  $live=getj('live.json');
+  if(isset($k['hash'])&&($live['guest']??null)==='kijk-'.$k['hash']){
+   unset($live['guest'],$live['viewer'],$live['offer'],$live['answer']);savej('live.json',$live);
+  }
+  if($action==='kijk-revoke'){savej('kijk.json',[]);out(['ok'=>true]);}
+  $key=token();$end=$now+365*86400;
+  savej('kijk.json',['hash'=>digest($key),'until'=>$end]);cookieK('kijk',$key,$end);out(['ok'=>true]);
+ }
+ if(!$known)fail('Koppel deze telefoon.',401);
+ if($action==='kijk-check')out(['ok'=>true]);
+ if($action!=='kijk-live'||!in_array($b['op']??'', ['signals','watch','leave','answer'],true))fail('Alleen kijken.',403);
+ $session='kijk-'.$hash;$watchOnly=true;$admin=false;$device=false;
+ $action=$b['op']==='signals'?'signals':'signal';
+}
 if(str_starts_with($action,'phone-'))phoneAction($action,$b,$now,$admin,$lock);
 if($action==='login'){
  rate('login-'.substr(digest($_SERVER['REMOTE_ADDR']),0,20),12);
@@ -122,7 +158,7 @@ if(str_starts_with($action,'dock-'))dockRequest($action,$a,$b,$s['night'],$now,$
 if(str_starts_with($action,'tablet-'))require __DIR__.'/tablet-api.php';
 // The clock feed belongs only to the paired display. Admin sessions manage albums separately.
 if($action==='view'&&!$device)fail('Alleen beschikbaar op de gekoppelde tablet.',401);
-if(!$admin&&!$device)fail('Log in om verder te gaan.',401);
+if(!$admin&&!$device&&!$watchOnly)fail('Log in om verder te gaan.',401);
 if($action==='arrival'||$action==='arrival-sound'){
  if(!$device)fail('Alleen voor de gekoppelde klok.',403);
  require __DIR__.'/arrival.php';
@@ -168,7 +204,7 @@ $sender=!$admin&&$device&&in_array($action,['signal','signals'],true);
 if($sender){
  $session='tablet-'.$a['device'];
  if($action==='signal'&&!in_array($b['op']??'',['open','pulse','offer','close'],true))fail('Alleen zenden.',403);
-}elseif(!$admin)fail('Alleen voor beheer.',403);
+}elseif(!$admin&&!$watchOnly)fail('Alleen voor beheer.',403);
 switch($action){
  case 'rides':routeAdmin($b,$now,$a);
  case 'taxi-save':
@@ -296,6 +332,10 @@ switch($action){
  case 'signals':case 'signal':
   $v=getj('live.json');
   if(($v['expires']??0)<=$now){$v=[];@unlink(DIR.'live.json');}
+  if($watchOnly){
+   if($action==='signals'&&($v['guest']??null)!==$session)out(array_intersect_key($v,array_flip(['id','limit','audioOnly'])));
+   if(($b['op']??'')==='answer'&&(!is_string($b['sdp']??null)||preg_match('/^a=send(only|recv)/mi',$b['sdp'])))fail('Alleen ontvangen.',403);
+  }
   if($action==='signals'){if($sender&&($v['host']??'')!==$session)fail('Geen eigen sessie.',403);unset($v['host'],$v['guest']);out($v);}
   $op=$b['op'];$id=$b['id']??'';
   if($op==='open'){
