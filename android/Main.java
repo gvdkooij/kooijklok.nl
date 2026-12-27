@@ -23,6 +23,7 @@ public class Main extends Activity {
  FrameLayout root;
  WebView clock,cam;
  TextView fallback,black;
+ View startup;
  Button stop;
  AudioManager audio;
  String key="",showing="clock";
@@ -140,16 +141,44 @@ public class Main extends Activity {
    public void onPageFinished(WebView w,String url){
     if(w==clock&&BASE.equals(url))w.evaluateJavascript("!!(document.querySelector('#day')?.textContent && document.querySelector('#date')?.textContent && document.querySelector('#minute')?.hasAttribute('transform') && !document.documentElement.hidden)",v->{
      if(w!=clock||isDestroyed())return;
-     if("true".equals(v)){loaded=true;fallback.setVisibility(8);}
+     if("true".equals(v)){loaded=true;fallback.setVisibility(8);finishStartup();}
      else offline();
     });
    }
   });return w;
  }
  void offline(){loaded=false;fallback.setVisibility(0);}
+ void finishStartup(){
+  if(startup==null)return;
+  root.removeView(startup);
+  startup=null;
+ }
+ void showStartup(){
+  LinearLayout panel=new LinearLayout(this);
+  panel.setOrientation(LinearLayout.VERTICAL);
+  panel.setGravity(Gravity.CENTER);
+  panel.setBackgroundColor(Color.BLACK);
+  TextView title=label("Kooijklok",56);
+  title.setTypeface(Typeface.DEFAULT_BOLD);
+  panel.addView(title);
+  ProgressBar spinner=new ProgressBar(this);
+  spinner.setIndeterminate(true);
+  spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xff70d6ff));
+  spinner.setContentDescription("Klok laden");
+  int size=dp(48);
+  LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(size,size);
+  params.topMargin=dp(20);
+  panel.addView(spinner,params);
+  startup=panel;
+  root.addView(panel);
+  // Never leave the offline clock covered if the network is slow.
+  h.postDelayed(()->{if(startup==panel)finishStartup();},10000);
+ }
  void launch(){
   root.removeAllViews();locked=true;clock=browser();root.addView(clock);
-  fallback=label("",48);root.addView(fallback);black=label("",1);root.addView(black);black.setVisibility(8);
+  fallback=label("",48);root.addView(fallback);
+  showStartup();
+  black=label("",1);root.addView(black);black.setVisibility(8);
   attempt=System.currentTimeMillis();
   CookieManager.getInstance().setCookie(BASE,"__Host-klok="+key+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000",ok->{CookieManager.getInstance().flush();refresh();});
  }
@@ -249,7 +278,7 @@ public class Main extends Activity {
  long previewUntil;
  Bitmap preview(){
   if(!front||!hasWindowFocus()||cam!=null||night||SystemClock.elapsedRealtime()>=previewUntil)return null;
-  View source=loaded?clock:fallback;
+  View source=startup!=null?startup:(loaded?clock:fallback);
   if(source.getWidth()<1||source.getHeight()<1||!source.isShown())return null;
   float scale=Math.min(1f,960f/Math.max(source.getWidth(),source.getHeight()));
   Bitmap frame=Bitmap.createBitmap(Math.round(source.getWidth()*scale),Math.round(source.getHeight()*scale),Bitmap.Config.ARGB_8888);
