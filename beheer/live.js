@@ -100,7 +100,7 @@ export function monitor(body,api,toast,tablet=false){
  const signal=(op,extra={})=>api('signal',{op,id,viewer,...extra})
  function close(note='Verbinding gestopt.'){
   if(resume){resume.hidden=true;resume.onclick=null;video.onplaying=sound.onplaying=null}
-  clearTimeout(sessionTimer);clearInterval(health)
+  clearTimeout(interruption);clearTimeout(sessionTimer);clearInterval(health)
   if(sound){sound.pause();sound.srcObject=null;sound.hidden=true}
   if(!host&&id&&viewer)signal('leave').catch(()=>{})
   silence();speaker.srcObject=null;if(talk)talk.hidden=true
@@ -112,10 +112,11 @@ export function monitor(body,api,toast,tablet=false){
   check.checked=false;check.disabled=false;send.disabled=true;watch.disabled=true;end.textContent='Verbinding stoppen'
   standby(false);status.className='';status.textContent=note;checkReady()
  }
- let reconnect=false,attempts=0
- function lost(){
+ let reconnect=false,attempts=0,interruption
+ function lost(reason){
+  clearTimeout(interruption)
   if(!active)return
-  if(!audioOnly)return close('Verbinding weggevallen. Probeer opnieuw te verbinden.')
+  if(!audioOnly)return close(reason||'Geen mediaverbinding. Probeer een ander netwerk en kies Meekijken.')
   const old=pc;pc=null;old?.close();clearTimeout(deadline)
   if(host){muteHost();speaker.srcObject=null;return}
   resume.hidden=true;silence();talk.hidden=true;sound.pause();sound.srcObject=null;sound.hidden=true
@@ -129,7 +130,7 @@ export function monitor(body,api,toast,tablet=false){
   con.onconnectionstatechange=()=>{
    if(pc!==con||!active)return
    if(con.connectionState==='connected'){
-    attempts=0;clearTimeout(deadline)
+    attempts=0;clearTimeout(interruption);clearTimeout(deadline)
     if(!host&&talk)talk.hidden=false
     if(host&&audioOnly){
      standby(false)
@@ -137,12 +138,17 @@ export function monitor(body,api,toast,tablet=false){
      stream.getAudioTracks().forEach(t=>t.enabled=true)
     }else if(host||resume.hidden)status.textContent=host?'Camera en microfoon aan · iemand kijkt live mee':'Live verbonden · gebruik de speler voor geluid'
    }
-   if(['failed','disconnected','closed'].includes(con.connectionState)){
-    lost()
+   if(con.connectionState==='disconnected'){
+    clearTimeout(interruption)
+    if(!host)status.textContent='Verbinding onderbroken · even geduld…'
+    interruption=setTimeout(()=>{
+     if(pc===con&&active&&con.connectionState==='disconnected')lost('Het netwerk bleef onderbroken. Kies opnieuw Meekijken.')
+    },8000)
    }
+   if(['failed','closed'].includes(con.connectionState))lost()
   }
   clearTimeout(deadline)
-  deadline=setTimeout(()=>{if(pc===con&&con.connectionState!=='connected')lost()},25000)
+  deadline=setTimeout(()=>{if(pc===con&&con.connectionState!=='connected')lost('Geen mediaverbinding binnen 25 seconden. Probeer een ander netwerk.')},25000)
   return con
  }
  async function publish(con,description,role){
@@ -151,7 +157,12 @@ export function monitor(body,api,toast,tablet=false){
    const t=setTimeout(resolve,4500)
    con.onicegatheringstatechange=()=>{if(con.iceGatheringState==='complete'){clearTimeout(t);resolve()}}
   })
-  if(pc===con&&active)await signal(role,{sdp:con.localDescription.sdp})
+  if(pc===con&&active){
+   await signal(role,{sdp:con.localDescription.sdp})
+   if(!host&&pc===con&&con.connectionState!=='connected'){
+    status.textContent='Tablet gevonden · mediaverbinding maken…'
+   }
+  }
  }
  let last=0
  async function poll(epoch){
