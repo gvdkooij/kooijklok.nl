@@ -7,6 +7,7 @@ export function monitor(body,api,toast,tablet=false){
  <div id="status" role="alert"></div>
  <audio id="sound" autoplay controls hidden></audio>
  <video id="screen" autoplay playsinline controls hidden></video>
+ <button id="resume" hidden>Afspelen</button>
  <button id="talk" hidden>Terugpraten</button><button class="danger" id="end" hidden>Verbinding stoppen</button>
  <small>Na Luisteren stoppen blijft het geluid uit tot je zelf opnieuw verbindt. Bij een korte storing probeert Beheer automatisch opnieuw te verbinden. Binnen de gekozen periode kun je opnieuw luisteren. De rode stopknop op de tablet beëindigt de hele sessie.</small>
  </div>
@@ -19,6 +20,38 @@ export function monitor(body,api,toast,tablet=false){
  <button id="send" disabled>Camera en microfoon starten</button></details>
  </div></div>`
  const el=id=>body.querySelector('#'+id),status=el('status'),video=el('screen'),end=el('end'),send=el('send'),watch=el('watch'),check=el('consent')
+ const resume=el('resume')
+ function playback(player,con){
+  const current=()=>pc===con&&active&&!host
+  const prompt=()=>{
+   if(!current())return
+   resume.hidden=false
+   resume.textContent=player.paused?'Afspelen': 'Geluid aanzetten'
+   status.textContent=player.paused?'Tik op Afspelen om de uitzending te starten.':'Beeld zonder geluid'
+  }
+  player.onplaying=()=>{
+   if(!current())return
+   if(player.muted)return prompt()
+   resume.hidden=true
+   status.textContent='Live verbonden'
+  }
+  resume.onclick=async()=>{
+   if(!current())return
+   player.muted=false
+   try{await player.play();if(current())player.onplaying()}
+   catch{prompt()}
+  }
+  // Start muted on phones. A tap can enable sound without renegotiating.
+  player.muted=player===video&&matchMedia('(pointer: coarse)').matches
+  player.play().catch(async error=>{
+   if(!current())return
+   if(error.name==='NotAllowedError'&&player===video&&!player.muted){
+    player.muted=true
+    try{await player.play();return}catch{}
+   }
+   if(player.paused)prompt()
+  })
+ }
  const minutes=tablet?Number(location.hash.match(/^#audio=(5|30|60|120|240|480|1440)$/)?.[1]||0):0
  let audioOnly=minutes>0,until='',availability,sessionTimer,health,seen=0
  const ready=el('ready'),sound=el('sound')
@@ -66,6 +99,7 @@ export function monitor(body,api,toast,tablet=false){
  let stream,pc,id,viewer,host=false,active=false,timer,deadline,disposed=false,run=0
  const signal=(op,extra={})=>api('signal',{op,id,viewer,...extra})
  function close(note='Verbinding gestopt.'){
+  if(resume){resume.hidden=true;resume.onclick=null;video.onplaying=sound.onplaying=null}
   clearTimeout(sessionTimer);clearInterval(health)
   if(sound){sound.pause();sound.srcObject=null;sound.hidden=true}
   if(!host&&id&&viewer)signal('leave').catch(()=>{})
@@ -84,7 +118,7 @@ export function monitor(body,api,toast,tablet=false){
   if(!audioOnly)return close('Verbinding weggevallen. Probeer opnieuw te verbinden.')
   const old=pc;pc=null;old?.close();clearTimeout(deadline)
   if(host){muteHost();speaker.srcObject=null;return}
-  silence();talk.hidden=true;sound.pause();sound.srcObject=null;sound.hidden=true
+  resume.hidden=true;silence();talk.hidden=true;sound.pause();sound.srcObject=null;sound.hidden=true
   if(++attempts>2)return close('Verbinding weggevallen. Kies Luisteren om opnieuw te verbinden.')
   reconnect=true
   status.textContent='Geluid onderbroken · opnieuw verbinden…'
@@ -101,7 +135,7 @@ export function monitor(body,api,toast,tablet=false){
      standby(false)
      status.textContent='Microfoon aan · iemand luistert · tot '+until
      stream.getAudioTracks().forEach(t=>t.enabled=true)
-    }else status.textContent=host?'Camera en microfoon aan · iemand kijkt live mee':'Live verbonden · gebruik de speler voor geluid'
+    }else if(host||resume.hidden)status.textContent=host?'Camera en microfoon aan · iemand kijkt live mee':'Live verbonden · gebruik de speler voor geluid'
    }
    if(['failed','disconnected','closed'].includes(con.connectionState)){
     lost()
@@ -147,13 +181,19 @@ export function monitor(body,api,toast,tablet=false){
    }else if(host&&pc&&v.answer&&!pc.remoteDescription)await pc.setRemoteDescription({type:'answer',sdp:v.answer})
    else if(!host&&v.offer&&!pc){
     const con=connection()
+    let incoming
+    const player=audioOnly?sound:video
     con.ontrack=e=>{
-     if(con!==pc)return
-     const player=audioOnly?sound:video
-     player.srcObject=e.streams[0];player.hidden=false
-     player.play().catch(()=>{if(con===pc)status.textContent='Druk op afspelen om te luisteren.'})
+     if(con!==pc||!active)return
+     if(!incoming)incoming=e.streams?.[0]||new MediaStream()
+     if(!incoming.getTrackById(e.track.id))incoming.addTrack(e.track)
+     if(player.srcObject===incoming)return
+     player.hidden=false
+     player.srcObject=incoming
+     playback(player,con)
     }
     await con.setRemoteDescription({type:'offer',sdp:v.offer})
+    if(con!==pc||!active)return
     const audio=con.getTransceivers().find(t=>t.receiver.track.kind==='audio')
     if(audio)audio.direction='sendrecv'
     await publish(con,await con.createAnswer(),'answer')
