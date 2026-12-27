@@ -27,7 +27,7 @@ public class Main extends Activity {
  Button stop;
  AudioManager audio;
  String key="",showing="clock";
- boolean locked=true,front,night,loaded,busy,allowed;
+ volatile boolean front; boolean locked=true,night,loaded,busy,allowed;
  long last,attempt,next;
  String taps="";
  AlertDialog menu;
@@ -37,7 +37,7 @@ public class Main extends Activity {
   super.onCreate(b);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   audio=getSystemService(AudioManager.class);
-  prefs=getSharedPreferences("clock",0);
+  prefs=getSharedPreferences("clock",0);record("Kooijklok geopend");
   root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
   key=prefs.getString("key","");
   if(key.isEmpty())pair();else launch();
@@ -59,7 +59,7 @@ public class Main extends Activity {
   if(f){syncLock();h.post(this::syncLock);}else Edges.set(false);
  }
  protected void onResume(){super.onResume();front=true;Edges.owner=this;syncLock();if(a10){quiet();restartDock();}}
- protected void onPause(){if(a10)taxiLed.cancel();front=false;if(Edges.owner==this){Edges.owner=null;Edges.set(false);}end();super.onPause();}
+ protected void onPause(){cancelFix();if(a10)taxiLed.cancel();front=false;if(Edges.owner==this){Edges.owner=null;Edges.set(false);}end();super.onPause();}
  protected void onDestroy(){if(watchingPower)unregisterReceiver(power);h.removeCallbacksAndMessages(null);io.shutdownNow();if(clock!=null)clock.destroy();super.onDestroy();}
  public void onBackPressed(){if(cam!=null)end();else if(!locked||key.isEmpty())options();}
  public boolean dispatchTouchEvent(MotionEvent e){
@@ -158,7 +158,7 @@ public class Main extends Activity {
    "Android-instellingen","Terug naar klok en blokkeren"};
   if(mode==1){
    boolean wifi=android.provider.Settings.Global.getInt(getContentResolver(),"adb_wifi_enabled",0)==1;
-   names=new String[]{"ADB · ontwikkelaarsopties","Tailscale","Terug naar klok en blokkeren"};
+   names=new String[]{"ADB · ontwikkelaarsopties","Tailscale","Locatie en wifinaam","Terug naar klok en blokkeren"};
    TextView status=label("Draadloze ADB staat "+(wifi?"aan":"uit")+" · Kies Wireless debugging in de ontwikkelaarsopties",21);
    status.setBackgroundColor(Color.TRANSPARENT);body.addView(status);
   }
@@ -190,6 +190,7 @@ public class Main extends Activity {
     dialog.dismiss();
     if(close)return;
     if(mode==1){
+     if(i==2){shareLocation();return;}
      openSettings(i==0?new Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS):
       new Intent(Intent.ACTION_MAIN).setClassName("com.tailscale.ipn","com.tailscale.ipn.MainActivity"));
      return;
@@ -259,13 +260,13 @@ public class Main extends Activity {
    public void onPageFinished(WebView w,String url){
     if(w==clock&&BASE.equals(url))w.evaluateJavascript("!!(document.querySelector('#day')?.textContent && document.querySelector('#date')?.textContent && document.querySelector('#minute')?.hasAttribute('transform') && !document.documentElement.hidden)",v->{
      if(w!=clock||isDestroyed())return;
-     if("true".equals(v)){loaded=true;fallback.setVisibility(8);finishStartup();}
+     if("true".equals(v)){record("Klokpagina geladen");loaded=true;fallback.setVisibility(8);finishStartup();}
      else offline();
     });
    }
   });return w;
  }
- void offline(){loaded=false;fallback.setVisibility(0);}
+ void offline(){if(loaded)record("Lokale klok actief");loaded=false;fallback.setVisibility(0);}
  void finishStartup(){
   if(startup==null)return;
   root.removeView(startup);
@@ -362,11 +363,11 @@ public class Main extends Activity {
   root.addView(cam,new FrameLayout.LayoutParams(-1,dp(76)));
   stop=new Button(this);stop.setText(careMinutes>0?"STOP GELUID":videoDay?"STOP VIDEO 48 U":"STOP BABYFOON");stop.setBackgroundColor(0xffa82024);stop.setTextColor(-1);stop.setOnClickListener(v->end());
   root.addView(stop,new FrameLayout.LayoutParams(dp(176),dp(76),Gravity.RIGHT));
-  cam.loadUrl(BASE+"baby.php"+(careMinutes>0?"#audio="+careMinutes:videoDay?"#video=2880":""));
+  record("Babyfoonvenster geopend "+(careMinutes>0?"alleen geluid":"beeld en geluid"));cam.loadUrl(BASE+"baby.php"+(careMinutes>0?"#audio="+careMinutes:videoDay?"#video=2880":""));
  }
  void end(){
   allowed=false;h.removeCallbacks(stopSession);if(cam==null)return;
-  root.removeView(stop);root.removeView(cam);cam.destroy();cam=null;stop=null;locked=true;
+  record("Babyfoonvenster gesloten");root.removeView(stop);root.removeView(cam);cam.destroy();cam=null;stop=null;locked=true;
  }
  WindowManager.LayoutParams resetBrightness(){WindowManager.LayoutParams p=getWindow().getAttributes();p.screenBrightness=-1;return p;}
  void apply(JSONObject r){
@@ -374,6 +375,7 @@ public class Main extends Activity {
    Edges.set(false);end();prefs.edit().clear().apply();key="";root.removeAllViews();clock.destroy();clock=null;getWindow().setAttributes(resetBrightness());
    CookieManager.getInstance().removeAllCookies(null);pair();return;
   }
+  logAck=r.optString("logId");
   if(r.optBoolean("preview")){
    long now=SystemClock.elapsedRealtime();
    next=Math.min(next,now+(previewUntil>now?2600:0));
@@ -385,7 +387,7 @@ public class Main extends Activity {
   for(int i=0;q!=null&&i<q.length();i++){
    JSONObject cmd=q.optJSONObject(i);int v=Math.max(0,Math.min(100,cmd.optInt("value")));
    String op=cmd.optString("op");
-   switch(op){
+   record("Beheeropdracht "+op);switch(op){
     case "reload":refresh();break;
     case "lock":case "unlock":locked=op.equals("lock");if(locked&&menu!=null)menu.dismiss();syncLock();break;
     case "auto":case "dark":case "wake":prefs.edit().putString("mode",op).apply();break;
@@ -396,7 +398,7 @@ public class Main extends Activity {
   }
  }
  // Render only the clock view. Never capture Android, other apps or the camera view.
- long previewUntil;
+ volatile long previewUntil;
  Bitmap preview(){
   if(!front||!hasWindowFocus()||cam!=null||night||SystemClock.elapsedRealtime()>=previewUntil)return null;
   View source=startup!=null?startup:(loaded?clock:fallback);
@@ -409,6 +411,116 @@ public class Main extends Activity {
   return frame;
  }
  private TaxiLed taxiLed;
+ // Measurements are refreshed only during an authenticated tablet view.
+ long nextFix;
+ volatile android.location.Location recentFix;
+ volatile CancellationSignal locating;
+ synchronized void cancelFix(){
+  if(locating!=null)locating.cancel();
+  locating=null;nextFix=0;recentFix=null;
+ }
+ synchronized void locate(JSONObject d)throws Exception{
+  android.location.LocationManager manager=getSystemService(android.location.LocationManager.class);
+  boolean fine=checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")==0;
+  boolean coarse=checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==0;
+  boolean enabled=manager.isLocationEnabled();
+  d.put("access",!fine&&!coarse?"none":!enabled?"off":fine?"fine":"coarse");
+  if(!enabled||(!fine&&!coarse)){cancelFix();return;}
+  if(!front||SystemClock.elapsedRealtime()>=previewUntil)return;
+  String provider=null;
+  for(String p:new String[]{"fused","network","gps","passive"}){
+   if(!fine&&p.equals("gps"))continue;
+   try{
+    if(!manager.isProviderEnabled(p))continue;
+    if(provider==null&&!p.equals("passive"))provider=p;
+    android.location.Location l=manager.getLastKnownLocation(p);
+    if(l!=null&&(recentFix==null||l.getTime()>recentFix.getTime()))recentFix=l;
+   }catch(RuntimeException ignored){}
+  }
+  if(recentFix!=null){
+   d.put("lat",recentFix.getLatitude()).put("lon",recentFix.getLongitude()).put("when",recentFix.getTime()/1000);
+   if(recentFix.hasAccuracy())d.put("accuracy",Math.round(recentFix.getAccuracy()));
+  }
+  long now=SystemClock.elapsedRealtime();
+  if(provider!=null&&now>=nextFix&&locating==null){
+   nextFix=now+120000;
+   CancellationSignal c=new CancellationSignal();locating=c;
+   h.postDelayed(()->{if(locating==c){c.cancel();locating=null;}},25000);
+   manager.getCurrentLocation(provider,c,getMainExecutor(),l->{
+    if(locating!=c)return;
+    locating=null;
+    if(l!=null&&front&&(recentFix==null||l.getTime()>=recentFix.getTime()))recentFix=l;
+   });
+  }
+ }
+ void readings(JSONObject data,boolean watching){
+  JSONObject d=new JSONObject();
+  try{
+   data.put("info",d);
+   d.put("model",Build.MANUFACTURER+" "+Build.MODEL).put("os",Build.VERSION.RELEASE).put("patch",Build.VERSION.SECURITY_PATCH)
+    .put("app",getPackageManager().getPackageInfo(getPackageName(),0).versionName)
+    .put("uptime",SystemClock.elapsedRealtime()/1000).put("zone",TimeZone.getDefault().getID());
+   Intent b=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+   if(b!=null){
+    for(String k:new String[]{"status","health","plugged","temperature","voltage"})if(b.hasExtra(k))d.put(k,b.getIntExtra(k,0));
+    d.put("tech",b.getStringExtra("technology"));
+   }
+   BatteryManager bm=getSystemService(BatteryManager.class);
+   int charge=bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
+   if(charge>0)d.put("mah",charge/1000);
+   PowerManager pm=getSystemService(PowerManager.class);
+   d.put("saving",pm.isPowerSaveMode()).put("thermal",pm.getCurrentThermalStatus()).put("awake",pm.isInteractive());
+   ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();
+   getSystemService(ActivityManager.class).getMemoryInfo(mem);
+   StatFs fs=new StatFs(getFilesDir().getPath());
+   d.put("ramFree",mem.availMem/1048576).put("ram",mem.totalMem/1048576).put("low",mem.lowMemory)
+    .put("free",fs.getAvailableBytes()/1048576).put("disk",fs.getTotalBytes()/1048576);
+   d.put("adb",android.provider.Settings.Global.getInt(getContentResolver(),"adb_wifi_enabled",0)==1);
+   d.put("dnd",getSystemService(NotificationManager.class).getCurrentInterruptionFilter());
+   d.put("muted",audio.isStreamMute(3)).put("micOff",audio.isMicrophoneMute());
+  }catch(Exception ignored){}
+  try{if(watching)locate(d);else if(checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")!=0)d.put("access","none");else if(!getSystemService(android.location.LocationManager.class).isLocationEnabled())d.put("access","off");else d.put("access",checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")==0?"fine":"coarse");}catch(Exception ignored){}
+  try{
+   android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
+   android.net.NetworkCapabilities cap=cm.getNetworkCapabilities(cm.getActiveNetwork());
+   if(cap!=null)d.put("vpn",cap.hasTransport(4)).put("internet",cap.hasCapability(16)).put("metered",cm.isActiveNetworkMetered());
+   android.net.wifi.WifiManager wm=getApplicationContext().getSystemService(android.net.wifi.WifiManager.class);
+   d.put("wifi",wm.isWifiEnabled());
+   if(!wm.isWifiEnabled())return;
+   android.net.wifi.WifiInfo w=wm.getConnectionInfo();
+   if(w==null||w.getSupplicantState()!=android.net.wifi.SupplicantState.COMPLETED)return;
+   d.put("connected",true);
+   if(w.getRssi()>-127)d.put("rssi",w.getRssi());
+   if(w.getFrequency()>0)d.put("freq",w.getFrequency());
+   if(w.getLinkSpeed()>0)d.put("speed",w.getLinkSpeed());
+   int ip=w.getIpAddress();
+   if(ip!=0)d.put("ip",(ip&255)+"."+((ip>>8)&255)+"."+((ip>>16)&255)+"."+((ip>>24)&255));
+   String name=w.getSSID();
+   if(front&&"fine".equals(d.optString("access"))&&name!=null&&!name.equals("<unknown ssid>"))
+    d.put("ssid",name.replaceAll("^\"|\"$",""));
+  }catch(Exception ignored){}
+ }
+
+ String logAck="";
+ Boolean reachable;
+ final Map<String,String> states=new HashMap<>();
+ void record(String msg){
+  String rows=prefs.getString("events","")+java.time.Instant.now().toString()+" "+msg+"\n";
+  if(rows.split("\n").length>500)rows=rows.substring(rows.indexOf('\n')+1);
+  prefs.edit().putString("events",rows).putString("eventId",UUID.randomUUID().toString()).apply();
+ }
+ void state(String name,String value){
+  if(!value.equals(states.put(name,value)))record(name+" "+value);
+ }
+ void shareLocation(){
+  boolean granted=checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==0;
+  new AlertDialog.Builder(this).setTitle("Locatie en wifinaam in Beheer")
+   .setMessage("De beheerder ziet de laatste positie en netwerknaam. Bij een geopend tabletoverzicht vraagt de klok een nieuwe positie op. Geen routehistorie. Trek de toestemming in via Android → Apps → Kooijklok → Rechten.")
+   .setPositiveButton(granted?"Rechten beheren":"Toestaan",(dialog,id)->{
+    if(granted)openSettings(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));
+    else requestPermissions(new String[]{"android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION"},9);
+   }).setNegativeButton("Terug",null).show();
+ }
  void pulse(){
   long started=SystemClock.elapsedRealtime();
   busy=true;
@@ -419,10 +531,21 @@ public class Main extends Activity {
     .put("volume",audio.getStreamVolume(3)*100/Math.max(1,audio.getStreamMaxVolume(3))).put("brightness",prefs.getInt("light",75))
     .put("mode",prefs.getString("mode","auto")).put("screen",!front?"background":night?"night":!loaded?"offline":showing).put("baby",cam!=null);
   }catch(Exception ignored){}
+  boolean watching=front&&SystemClock.elapsedRealtime()<previewUntil;
+  try{
+   state("Dock",isDocked()?"aangesloten":"los");
+   state("Scherm",night?"nacht":"dag");
+   state("App",front?"voorgrond":"achtergrond");
+   state("Laden",bat.isCharging()?"ja":"nee");
+   data.put("edges",Edges.current!=null&&Edges.current.blocked).put("nightActive",night);
+   String id=prefs.getString("eventId","");
+   if(!logAck.equals(id))data.put("logId",id).put("events",prefs.getString("events",""));
+  }catch(Exception ignored){}
   Bitmap snapshot=null;
   try{snapshot=preview();}catch(RuntimeException ignored){}
   final Bitmap frame=snapshot;
   io.execute(()->{
+   readings(data,watching);
    if(frame!=null){
     try{
      ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -432,7 +555,7 @@ public class Main extends Activity {
    }
    JSONObject result=null;try{result=request("pulse",data);}catch(Exception ignored){}
    JSONObject r=result;
-   runOnUiThread(()->{busy=false;if(!isDestroyed()&&clock!=null){if(r!=null)apply(r);if(a10)taxiLed.accept(front&&!night&&cam==null&&r!=null?r.optJSONObject("signal"):null,started); }});
+   runOnUiThread(()->{busy=false;if(!isDestroyed()&&clock!=null){if(reachable==null||reachable!=(r!=null)){reachable=r!=null;record(reachable?"Server bereikbaar":"Geen antwoord van server");}if(r!=null)apply(r);if(a10)taxiLed.accept(front&&!night&&cam==null&&r!=null?r.optJSONObject("signal"):null,started); }});
   });
  }
  // Same off command as Caxilysh A10 Settings > AI dock mode > Light effects.
@@ -467,7 +590,7 @@ public class Main extends Activity {
    if(Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())){
     int source=i.getIntExtra(BatteryManager.EXTRA_PLUGGED,0);
     if(source==plugged)return;
-    plugged=source;
+    plugged=source;record("Voeding "+(source==0?"losgekoppeld":source==1?"netstroom":source==2?"USB":source==4?"draadloos":"dock"));
    }
    restartDock();
   }
