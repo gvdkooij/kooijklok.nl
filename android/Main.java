@@ -29,7 +29,7 @@ public class Main extends Activity {
  String key="",showing="clock";
  boolean locked=true,front,night,loaded,busy,allowed;
  long last,attempt,next;
- int taps;
+ String taps="";
  AlertDialog menu;
  EditText pin;
  Button link;
@@ -71,33 +71,151 @@ public class Main extends Activity {
   if(k!=24&&k!=25)return super.dispatchKeyEvent(e);
   if(e.getAction()==0&&e.getRepeatCount()==0){
    long n=SystemClock.elapsedRealtime();
-   if(n-last>1800)taps=0;
-   last=n;taps=k==24+taps%2?taps+1:(k==24?1:0);
-   if(taps==6){
-    taps=0;locked=!locked;
-    if(!locked){Edges.set(false);options();}else immerse();
+   if(n-last>1800)taps="";
+   last=n;
+   taps+=k==24?"+":"-";
+   if(taps.length()>6)taps=taps.substring(1);
+   if(taps.length()==6){
+    String code=taps;
+    if(menu!=null&&menu.isShowing()){
+     if(code.equals("+-+-+-"))menu.dismiss();
+     return true;
+    }
+    switch(code){
+     case "+-+-+-":options();break;
+     case "+++---":openSettings(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));break;
+     case "---+++":options(1);break;
+     case "++--++":options(2);break;
+     case "--++--":
+      if(cam!=null)options();
+      else if(clock!=null&&!night)confirm();
+      else Toast.makeText(this,"Babyfoon niet beschikbaar",Toast.LENGTH_LONG).show();
+      break;
+     case "+--++-":options(3);break;
+     default:return true;
+    }
+    taps="";
    }
   }
   return true;
  }
- void options(){
+ void openSettings(Intent intent){
+  locked=true;Edges.set(false);
+  try{startActivity(intent);}
+  catch(RuntimeException ex){syncLock();Toast.makeText(this,"Niet beschikbaar",Toast.LENGTH_LONG).show();}
+ }
+ String batteryText(){
+  Intent i=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+  if(i==null)return "Accustatus onbekend";
+  int pct=i.getIntExtra("level",0)*100/Math.max(1,i.getIntExtra("scale",100));
+  int status=i.getIntExtra("status",0),plug=i.getIntExtra("plugged",0);
+  String state=status==BatteryManager.BATTERY_STATUS_FULL?"Vol":status==BatteryManager.BATTERY_STATUS_CHARGING?"Wordt opgeladen":"Laadt niet op";
+  return pct+"%   ·   "+state+"\n"+(plug==0?"Geen voeding":plug==2?"USB":plug==1?"Netvoeding":"Externe voeding");
+ }
+ void slider(LinearLayout body,boolean light){
+  int max=light?100:Math.max(1,audio.getStreamMaxVolume(3));
+  int value=light?prefs.getInt("light",75):audio.getStreamVolume(3);
+  String name=light?"Schermhelderheid":"Mediavolume";
+  TextView caption=label(name+"   "+Math.round(value*100f/max)+"%",25);
+  caption.setBackgroundColor(Color.TRANSPARENT);
+  body.addView(caption);
+  SeekBar bar=new SeekBar(this);
+  bar.setContentDescription(name);bar.setMax(max);bar.setMin(light?1:0);bar.setProgress(value);
+  bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   public void onStartTrackingTouch(SeekBar b){}
+   public void onStopTrackingTouch(SeekBar b){}
+   public void onProgressChanged(SeekBar b,int v,boolean user){
+    if(!user)return;
+    if(light){
+     prefs.edit().putInt("light",v).apply();
+     WindowManager.LayoutParams p=menu.getWindow().getAttributes();
+     p.screenBrightness=v/100f;menu.getWindow().setAttributes(p);
+    }else audio.setStreamVolume(3,v,0);
+    caption.setText(name+"   "+Math.round(v*100f/max)+"%");
+   }
+  });
+  body.addView(bar,-1,dp(78));
+ }
+ void options(){options(0);}
+ void options(int mode){
   if(menu!=null&&menu.isShowing())return;
   locked=false;Edges.set(false);
-  menu=new AlertDialog.Builder(this).setTitle("Kooijklok · beheer")
-   .setItems(new String[]{"Menu sluiten en blokkeren",cam==null?"Babyfoon starten…":"Babyfoon stoppen","Klok vernieuwen","Startscherm kiezen","Android-instellingen"},(d,i)->{
-    if(i==0)locked=true;
-    if(i==1&&cam!=null)end();else if(i==1&&clock!=null&&!night)confirm();
-    if(i==2&&clock!=null)refresh();
-    if(i>=3)try{startActivity(new Intent(i==3?"android.settings.HOME_SETTINGS":"android.settings.SETTINGS"));}catch(Exception ignored){}
-   }).setNegativeButton("Terug",null).show();
-  final AlertDialog dialog=menu;
+  ScrollView scroll=new ScrollView(this);
+  LinearLayout body=new LinearLayout(this);
+  body.setOrientation(LinearLayout.VERTICAL);
+  body.setPadding(dp(24),dp(24),dp(24),dp(24));
+  body.setBackgroundColor(0xff101b26);
+  scroll.addView(body);
+  TextView title=label(new String[]{"Kooijklok · Beheer","Technisch beheer","Batterij en laadstatus","Scherm en geluid"}[mode],34);
+  title.setBackgroundColor(Color.TRANSPARENT);
+  title.setTypeface(Typeface.DEFAULT_BOLD);
+  title.setPadding(0,0,0,dp(18));
+  body.addView(title);
+  final AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).create();
+  menu=dialog;
+  String[] names={"Wifi-netwerk toevoegen", "Klok vernieuwen",
+   cam==null?"Babyfoon starten…":"Babyfoon stoppen","Startscherm kiezen",
+   "Android-instellingen","Terug naar klok en blokkeren"};
+  if(mode==1){
+   boolean wifi=android.provider.Settings.Global.getInt(getContentResolver(),"adb_wifi_enabled",0)==1;
+   names=new String[]{"ADB · ontwikkelaarsopties","Tailscale","Terug naar klok en blokkeren"};
+   TextView status=label("Draadloze ADB staat "+(wifi?"aan":"uit")+" · Kies Wireless debugging in de ontwikkelaarsopties",21);
+   status.setBackgroundColor(Color.TRANSPARENT);body.addView(status);
+  }
+  if(mode==2||mode==3)names=new String[]{"Terug naar klok en blokkeren"};
+  if(mode==2){
+   TextView battery=label(batteryText(),32);
+   battery.setBackgroundColor(Color.TRANSPARENT);battery.setPadding(0,dp(18),0,dp(28));body.addView(battery);
+   h.postDelayed(new Runnable(){public void run(){
+    if(dialog.isShowing()){battery.setText(batteryText());h.postDelayed(this,2000);}
+   }},2000);
+  }
+  if(mode==3){slider(body,true);slider(body,false);}
+  int width=getWindowManager().getCurrentWindowMetrics().getBounds().width();
+  int columns=width>=dp(800)?2:1;
+  LinearLayout row=null;
+  for(int n=0;n<names.length;n++){
+   if(n%columns==0){row=new LinearLayout(this);body.addView(row);}
+   final int i=n;
+   boolean close=i==names.length-1;
+   Button button=new Button(this);
+   button.setAllCaps(false);
+   button.setText(names[i]);
+   button.setTextSize(26);
+   button.setTextColor(i==0&&!close?0xff082335:Color.WHITE);
+   button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+    close?0xff146953:i==0?0xff87d8ff:0xff30465b));
+   button.setMinHeight(dp(112));
+   button.setOnClickListener(v->{
+    dialog.dismiss();
+    if(close)return;
+    if(mode==1){
+     openSettings(i==0?new Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS):
+      new Intent(Intent.ACTION_MAIN).setClassName("com.tailscale.ipn","com.tailscale.ipn.MainActivity"));
+     return;
+    }
+    if(i==1&&clock!=null)refresh();
+    if(i==2){if(cam!=null)end();else if(clock!=null&&!night)confirm();}
+    if(i==0||i==3||i==4){
+     String action=i==0?android.provider.Settings.ACTION_WIFI_SETTINGS:
+      i==3?android.provider.Settings.ACTION_HOME_SETTINGS:android.provider.Settings.ACTION_SETTINGS;
+     try{startActivity(new Intent(action));}
+     catch(ActivityNotFoundException ex){Toast.makeText(this,"Instellingen niet beschikbaar",Toast.LENGTH_LONG).show();}
+    }
+   });
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+   lp.setMargins(dp(5),dp(4),dp(5),dp(4));
+   row.addView(button,lp);
+  }
+  dialog.show();
+  dialog.getWindow().setLayout(Math.min(dp(1120),width*94/100),-2);
   Runnable timeout=dialog::dismiss;
   h.postDelayed(timeout,30000);
   dialog.setOnDismissListener(d->{
    h.removeCallbacks(timeout);
-   if(menu==dialog){menu=null;locked=true;taps=0;h.post(this::syncLock);}
+   if(menu==dialog){menu=null;locked=true;taps="";h.post(this::syncLock);}
   });
-  menu.setOnKeyListener((d,k,e)->{if(k!=24&&k!=25)return false;dispatchKeyEvent(e);if(locked)d.dismiss();return true;});
+  menu.setOnKeyListener((d,k,e)->{if(k!=24&&k!=25)return false;dispatchKeyEvent(e);return true;});
  }
  TextView label(String t,int size){
   TextView v=new TextView(this);v.setText(t);v.setTextColor(Color.WHITE);v.setTextSize(size);v.setGravity(17);v.setBackgroundColor(Color.BLACK);return v;
@@ -184,17 +302,20 @@ public class Main extends Activity {
  }
  void refresh(){offline();attempt=System.currentTimeMillis();clock.loadUrl(BASE);}
  int careMinutes;
+ boolean videoDay;
  long endAt;
  final Runnable stopSession=()->end();
  void confirm(){
   new AlertDialog.Builder(this).setTitle("Babyfoon · kies de duur")
-   .setItems(new String[]{"Alleen geluid · 5 minuten","Alleen geluid · 30 minuten","Alleen geluid · 1 uur","Alleen geluid · 2 uur","Alleen geluid · 4 uur","Alleen geluid · 8 uur","Alleen geluid · 24 uur","Beeld en geluid · maximaal 8 uur"},(d,i)->approve(new int[]{5,30,60,120,240,480,1440,0}[i]))
+   .setItems(new String[]{"Alleen geluid · 5 minuten","Alleen geluid · 30 minuten","Alleen geluid · 1 uur","Alleen geluid · 2 uur","Alleen geluid · 4 uur","Alleen geluid · 8 uur","Alleen geluid · 24 uur","Beeld en geluid · maximaal 8 uur","Beeld en geluid · 24 uur"},(d,i)->approve(new int[]{5,30,60,120,240,480,1440,0,0}[i],i==8))
    .setNegativeButton("Annuleren",null).show();
  }
- void approve(int minutes){
+ void approve(int minutes,boolean fullDay){
+  videoDay=fullDay;
   careMinutes=minutes;
   String notice=minutes>0?"De beheerder kan "+(minutes==1440?"24 uur":minutes+" minuten")+" lang herhaaldelijk luisteren en terugpraten. De camera blijft uit. De rode knop stopt de sessie. ":"De beheerder kan live meekijken, luisteren en terugpraten. ";
-  new AlertDialog.Builder(this).setTitle(minutes>0?"Zorgmodus starten?":"Beeld en geluid starten?")
+  if(fullDay)notice="Camera en microfoon blijven maximaal 24 uur aan, ook tijdens de geplande nachtstand. De beheerder en de gekoppelde kijker kunnen meekijken en luisteren. Stop op elk moment met de rode knop. ";
+  new AlertDialog.Builder(this).setTitle(fullDay?"24 uur beeld en geluid starten?":minutes>0?"Zorgmodus starten?":"Beeld en geluid starten?")
    .setMessage(notice+"Start alleen met passende toestemming en zorgafspraken. Stop bij verzet. De app neemt niets op.")
    .setNegativeButton("Annuleren",null).setPositiveButton("Ik heb toestemming",(d,i)->{
     String[] perms=minutes>0?new String[]{"android.permission.RECORD_AUDIO"}:new String[]{"android.permission.CAMERA","android.permission.RECORD_AUDIO"};
@@ -212,7 +333,7 @@ public class Main extends Activity {
  void startCamera(){
   if(!allowed||!front||night||cam!=null||clock==null)return;
   locked=true;cam=browser();
-  long duration=(careMinutes>0?careMinutes:480)*60000L;
+  long duration=(videoDay?1440:careMinutes>0?careMinutes:480)*60000L;
   endAt=SystemClock.elapsedRealtime()+duration;
   h.postDelayed(stopSession,duration);
   final WebView session=cam;
@@ -239,9 +360,9 @@ public class Main extends Activity {
    }
   });
   root.addView(cam,new FrameLayout.LayoutParams(-1,dp(76)));
-  stop=new Button(this);stop.setText(careMinutes>0?"STOP GELUID":"STOP BABYFOON");stop.setBackgroundColor(0xffa82024);stop.setTextColor(-1);stop.setOnClickListener(v->end());
+  stop=new Button(this);stop.setText(careMinutes>0?"STOP GELUID":videoDay?"STOP VIDEO 24 U":"STOP BABYFOON");stop.setBackgroundColor(0xffa82024);stop.setTextColor(-1);stop.setOnClickListener(v->end());
   root.addView(stop,new FrameLayout.LayoutParams(dp(176),dp(76),Gravity.RIGHT));
-  cam.loadUrl(BASE+"baby.php"+(careMinutes>0?"#audio="+careMinutes:""));
+  cam.loadUrl(BASE+"baby.php"+(careMinutes>0?"#audio="+careMinutes:videoDay?"#video=1440":""));
  }
  void end(){
   allowed=false;h.removeCallbacks(stopSession);if(cam==null)return;
@@ -412,10 +533,11 @@ public class Main extends Activity {
    String a=prefs.getString("start","22:00"),b=prefs.getString("end","07:00"),m=prefs.getString("mode","auto");
    boolean after=time.compareTo(a)>=0,before=time.compareTo(b)<0;
    night=m.equals("dark")||m.equals("auto")&&prefs.getBoolean("on",false)&&(a.compareTo(b)>0?after||before:after&&before);
-   if(night||cam!=null&&SystemClock.elapsedRealtime()>=endAt)end();
+   boolean overnight=cam!=null&&videoDay&&m.equals("auto");
+   if((night&&!overnight)||(cam!=null&&SystemClock.elapsedRealtime()>=endAt))end();
    if(a10&&(night||cam!=null||!isDocked()))taxiLed.cancel();
    black.setVisibility(night?0:8);
-   WindowManager.LayoutParams p=getWindow().getAttributes();float light=night?0f:prefs.getInt("light",75)/100f;
+   WindowManager.LayoutParams p=getWindow().getAttributes();float light=night?(cam!=null&&videoDay?0.12f:0f):prefs.getInt("light",75)/100f;
    if(p.screenBrightness!=light){p.screenBrightness=light;getWindow().setAttributes(p);}
    long t=System.currentTimeMillis();
    if(!loaded){
