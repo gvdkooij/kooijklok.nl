@@ -70,10 +70,52 @@ export function monitor(body,api,toast,tablet=false){
   document.body.classList.toggle('zorgwacht',idle)
   document.title=idle?'Kooijklok-wacht':'Kooijklok-actief'
  }
+ const phones=new Map()
+ function showAudience(){
+  if(!active||!tablet||!host)return
+  const count=Number(pc?.connectionState==='connected')+[...phones.values()].filter(c=>c.connectionState==='connected').length
+  if(audioOnly){
+   if(!count){muteHost();return}
+   standby(false)
+   stream.getAudioTracks().forEach(t=>t.enabled=true)
+   status.textContent='Microfoon aan · '+count+(count===1?' luisteraar':' luisteraars')+' · tot '+until
+  }else status.textContent='Camera en microfoon aan · '+(count?count+(count===1?' kijker':' kijkers'):'wacht op kijker')
+ }
+ function syncPhones(list){
+  for(const [key,c] of phones)if(!Object.hasOwn(list,key)){
+   phones.delete(key);c.close()
+  }
+  for(const [key,details] of Object.entries(list)){
+   const existing=phones.get(key)
+   if(existing){
+    if(details.answer&&!existing.answerSet){
+     existing.answerSet=true
+     existing.setRemoteDescription({type:'answer',sdp:details.answer}).catch(()=>{existing.close();showAudience()})
+    }
+    continue
+   }
+   try{
+    const c=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]})
+    phones.set(key,c)
+    c.onconnectionstatechange=()=>{if(phones.get(key)===c)showAudience()}
+    for(const track of stream.getTracks())c.addTransceiver(track,{direction:'sendonly',streams:[stream]})
+    offerPhone(key,c).catch(()=>{c.close();showAudience()})
+   }catch{phones.get(key)?.close()}
+  }
+  showAudience()
+ }
+ async function offerPhone(key,c){
+  await c.setLocalDescription(await c.createOffer())
+  if(c.iceGatheringState!=='complete')await new Promise(resolve=>{
+   const t=setTimeout(resolve,4500)
+   c.onicegatheringstatechange=()=>{if(c.iceGatheringState==='complete'){clearTimeout(t);resolve()}}
+  })
+  if(active&&phones.get(key)===c)await signal('offer',{phone:key,sdp:c.localDescription.sdp})
+ }
  function muteHost(){
   if(host&&audioOnly){
    stream?.getAudioTracks().forEach(t=>t.enabled=false)
-   standby(true)
+   if(!document.body.classList.contains("zorgwacht"))standby(true)
    status.textContent=document.body.classList.contains('zorgwacht')?'':'Zorgmodus tot '+until+' · niemand luistert'
   }
  }
@@ -100,6 +142,8 @@ export function monitor(body,api,toast,tablet=false){
  const signal=(op,extra={})=>api('signal',{op,id,viewer,...extra})
  function close(note='Verbinding gestopt.'){
   if(resume){resume.hidden=true;resume.onclick=null;video.onplaying=sound.onplaying=null}
+  for(const c of phones.values())c.close()
+  phones.clear()
   clearTimeout(interruption);clearTimeout(sessionTimer);clearInterval(health)
   if(sound){sound.pause();sound.srcObject=null;sound.hidden=true}
   if(!host&&id&&viewer)signal('leave').catch(()=>{})
@@ -119,7 +163,8 @@ export function monitor(body,api,toast,tablet=false){
   clearTimeout(deadline);clearTimeout(interruption)
   const old=pc;pc=null;old?.close()
   speaker.srcObject=null
-  if(audioOnly)muteHost()
+  if(tablet)showAudience()
+  else if(audioOnly)muteHost()
   else status.textContent='Camera en microfoon aan · wacht op kijker'
  }
  function lost(reason){
@@ -128,7 +173,7 @@ export function monitor(body,api,toast,tablet=false){
   if(tablet&&host&&!audioOnly)return waitForViewer()
   if(!audioOnly)return close(reason||'Geen mediaverbinding. Probeer een ander netwerk en kies Meekijken.')
   const old=pc;pc=null;old?.close();clearTimeout(deadline)
-  if(host){muteHost();speaker.srcObject=null;return}
+  if(host){if(tablet)showAudience();else muteHost();speaker.srcObject=null;return}
   resume.hidden=true;silence();talk.hidden=true;sound.pause();sound.srcObject=null;sound.hidden=true
   if(++attempts>2)return close('Verbinding weggevallen. Kies Luisteren om opnieuw te verbinden.')
   reconnect=true
@@ -142,7 +187,8 @@ export function monitor(body,api,toast,tablet=false){
    if(con.connectionState==='connected'){
     attempts=0;clearTimeout(interruption);clearTimeout(deadline)
     if(!host&&talk)talk.hidden=false
-    if(host&&audioOnly){
+    if(host&&tablet)showAudience()
+    else if(host&&audioOnly){
      standby(false)
      status.textContent='Microfoon aan · iemand luistert · tot '+until
      stream.getAudioTracks().forEach(t=>t.enabled=true)
@@ -191,6 +237,7 @@ export function monitor(body,api,toast,tablet=false){
    if(epoch!==run)return
    if(!v.id||v.id!==id||(!host&&v.viewer!==viewer))return close('Sessie beëindigd of vervangen.')
    seen=Date.now()
+   if(tablet&&host&&v.phones)syncPhones(v.phones)
    if(!host&&reconnect){
     const joined=await signal('rejoin')
     if(epoch!==run)return
@@ -252,7 +299,7 @@ export function monitor(body,api,toast,tablet=false){
     if(audioOnly)media.getAudioTracks().forEach(t=>{t.enabled=false;t.onended=()=>{if(active&&stream===media)close('Microfoon niet meer beschikbaar.')}})
     else{video.srcObject=media;video.muted=true;video.hidden=false}
     status.className='live';status.textContent=audioOnly?'Zorgmodus wordt gestart…':'Camera en microfoon aan · wacht op kijker'
-    const v=await signal('open',{minutes});if(epoch!==run)return
+    const v=await signal('open',{minutes,multi:tablet});if(epoch!==run)return
     id=v.id;last=Date.now()
     if(audioOnly){until=time(v.limit);muteHost();sessionTimer=setTimeout(()=>close('Zorgmodus afgelopen.'),minutes*60000)}
    }else{
