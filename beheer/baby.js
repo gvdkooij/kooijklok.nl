@@ -1,4 +1,4 @@
-import {monitor} from './live.js?v=8'
+import {monitor} from './live.js?v=9'
 async function api(action,data){
  if(action==='signal'&&data?.op==='open'&&location.hash==='#video=1440'&&data.minutes===0){
   data={...data,videoMinutes:1440}
