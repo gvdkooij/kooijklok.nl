@@ -400,7 +400,7 @@ public class Main extends Activity {
  // Render only the clock view. Never capture Android, other apps or the camera view.
  volatile long previewUntil;
  Bitmap preview(){
-  if(!front||!hasWindowFocus()||cam!=null||night||SystemClock.elapsedRealtime()>=previewUntil)return null;
+  if(!front||!hasWindowFocus()||night||SystemClock.elapsedRealtime()>=previewUntil)return null;
   View source=startup!=null?startup:(loaded?clock:fallback);
   if(source.getWidth()<1||source.getHeight()<1||!source.isShown())return null;
   float scale=Math.min(1f,960f/Math.max(source.getWidth(),source.getHeight()));
@@ -557,7 +557,7 @@ public class Main extends Activity {
     try{
      ByteArrayOutputStream bytes=new ByteArrayOutputStream();
      if(frame.compress(Bitmap.CompressFormat.JPEG,78,bytes)&&bytes.size()<450000)
-      data.put("frame",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));
+      data.put("clockOnly",true).put("frame",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));
     }catch(Exception ignored){}finally{frame.recycle();}
    }
    JSONObject result=null;try{result=request("pulse",data);}catch(Exception ignored){}
