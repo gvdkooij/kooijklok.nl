@@ -398,7 +398,7 @@ switch($action){
   if($op==='open'){
    $minutes=$b['minutes']??0;
    $videoMinutes=$b['videoMinutes']??480;
-   if($videoMinutes!==480&&($videoMinutes!==1440||!$sender||$minutes!==0))fail('Ongeldige videoduur.',403);
+   if($videoMinutes!==480&&(!in_array($videoMinutes,[1440,2880],true)||!$sender||$minutes!==0))fail('Ongeldige videoduur.',403);
    if(!in_array($minutes,[0,5,30,60,120,240,480,1440],true)||($minutes&&!$sender))fail('Ongeldige sessie.',403);
    $v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+($minutes?:$videoMinutes)*60,'audioOnly'=>$minutes>0];
    if($sender&&($b['multi']??false)===true)$v['phones']=[];
