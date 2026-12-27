@@ -307,15 +307,15 @@ public class Main extends Activity {
  final Runnable stopSession=()->end();
  void confirm(){
   new AlertDialog.Builder(this).setTitle("Babyfoon · kies de duur")
-   .setItems(new String[]{"Alleen geluid · 5 minuten","Alleen geluid · 30 minuten","Alleen geluid · 1 uur","Alleen geluid · 2 uur","Alleen geluid · 4 uur","Alleen geluid · 8 uur","Alleen geluid · 24 uur","Beeld en geluid · maximaal 8 uur","Beeld en geluid · 24 uur"},(d,i)->approve(new int[]{5,30,60,120,240,480,1440,0,0}[i],i==8))
+   .setItems(new String[]{"Alleen geluid · 5 minuten","Alleen geluid · 30 minuten","Alleen geluid · 1 uur","Alleen geluid · 2 uur","Alleen geluid · 4 uur","Alleen geluid · 8 uur","Alleen geluid · 24 uur","Beeld en geluid · maximaal 8 uur","Beeld en geluid · 48 uur"},(d,i)->approve(new int[]{5,30,60,120,240,480,1440,0,0}[i],i==8))
    .setNegativeButton("Annuleren",null).show();
  }
  void approve(int minutes,boolean fullDay){
   videoDay=fullDay;
   careMinutes=minutes;
   String notice=minutes>0?"De beheerder kan "+(minutes==1440?"24 uur":minutes+" minuten")+" lang herhaaldelijk luisteren en terugpraten. De camera blijft uit. De rode knop stopt de sessie. ":"De beheerder kan live meekijken, luisteren en terugpraten. ";
-  if(fullDay)notice="Camera en microfoon blijven maximaal 24 uur aan, ook tijdens de geplande nachtstand. De beheerder en de gekoppelde kijker kunnen meekijken en luisteren. Stop op elk moment met de rode knop. ";
-  new AlertDialog.Builder(this).setTitle(fullDay?"24 uur beeld en geluid starten?":minutes>0?"Zorgmodus starten?":"Beeld en geluid starten?")
+  if(fullDay)notice="Camera en microfoon blijven maximaal 48 uur aan, ook tijdens de geplande nachtstand. De beheerder en gekoppelde kijkers kunnen meekijken en luisteren. Stop op elk moment met de rode knop. ";
+  new AlertDialog.Builder(this).setTitle(fullDay?"48 uur beeld en geluid starten?":minutes>0?"Zorgmodus starten?":"Beeld en geluid starten?")
    .setMessage(notice+"Start alleen met passende toestemming en zorgafspraken. Stop bij verzet. De app neemt niets op.")
    .setNegativeButton("Annuleren",null).setPositiveButton("Ik heb toestemming",(d,i)->{
     String[] perms=minutes>0?new String[]{"android.permission.RECORD_AUDIO"}:new String[]{"android.permission.CAMERA","android.permission.RECORD_AUDIO"};
@@ -333,7 +333,7 @@ public class Main extends Activity {
  void startCamera(){
   if(!allowed||!front||night||cam!=null||clock==null)return;
   locked=true;cam=browser();
-  long duration=(videoDay?1440:careMinutes>0?careMinutes:480)*60000L;
+  long duration=(videoDay?2880:careMinutes>0?careMinutes:480)*60000L;
   endAt=SystemClock.elapsedRealtime()+duration;
   h.postDelayed(stopSession,duration);
   final WebView session=cam;
@@ -360,9 +360,9 @@ public class Main extends Activity {
    }
   });
   root.addView(cam,new FrameLayout.LayoutParams(-1,dp(76)));
-  stop=new Button(this);stop.setText(careMinutes>0?"STOP GELUID":videoDay?"STOP VIDEO 24 U":"STOP BABYFOON");stop.setBackgroundColor(0xffa82024);stop.setTextColor(-1);stop.setOnClickListener(v->end());
+  stop=new Button(this);stop.setText(careMinutes>0?"STOP GELUID":videoDay?"STOP VIDEO 48 U":"STOP BABYFOON");stop.setBackgroundColor(0xffa82024);stop.setTextColor(-1);stop.setOnClickListener(v->end());
   root.addView(stop,new FrameLayout.LayoutParams(dp(176),dp(76),Gravity.RIGHT));
-  cam.loadUrl(BASE+"baby.php"+(careMinutes>0?"#audio="+careMinutes:videoDay?"#video=1440":""));
+  cam.loadUrl(BASE+"baby.php"+(careMinutes>0?"#audio="+careMinutes:videoDay?"#video=2880":""));
  }
  void end(){
   allowed=false;h.removeCallbacks(stopSession);if(cam==null)return;
