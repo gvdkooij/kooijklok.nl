@@ -54,7 +54,7 @@ if($action==='tablet-pulse'){
  }
  $frame=$b['frame']??'';
  unset($t['preview']);
- if($watch&&$stats['focused']&&!$stats['baby']&&!in_array($stats['screen'],['night','background'],true)
+ if($watch&&$stats['focused']&&(!$stats['baby']||($b['clockOnly']??false)===true)&&!in_array($stats['screen'],['night','background'],true)
     &&is_string($frame)&&strlen($frame)<=600000&&str_starts_with($frame,'/9j/')&&base64_decode($frame,true)!==false){
   $t['preview']=['id'=>shortid(),'jpeg'=>$frame];
  }
