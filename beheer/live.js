@@ -83,18 +83,26 @@ export function monitor(body,api,toast,tablet=false){
    standby(false)
    stream.getAudioTracks().forEach(t=>t.enabled=true)
    status.textContent='Microfoon aan · '+count+(count===1?' luisteraar':' luisteraars')+' · tot '+until
-  }else status.textContent='Camera en microfoon aan · '+(count?count+(count===1?' kijker':' kijkers'):'wacht op kijker')
+  }else{
+   const listeners=[...phones.values()].filter(c=>c.listening&&c.connectionState==='connected').length
+   const viewers=count-listeners
+   status.textContent='Camera en microfoon aan · '+(count?[viewers?viewers+(viewers===1?' kijker':' kijkers'):'',listeners?listeners+(listeners===1?' luisteraar':' luisteraars'):''].filter(Boolean).join(' · '):'wacht op kijker')
+  }
+ }
+ function dropPhone(c){
+  if(c?.speaker){c.speaker.pause();c.speaker.srcObject=null;c.speaker=null}
+  c?.close()
  }
  function syncPhones(list){
   for(const [key,c] of phones)if(!Object.hasOwn(list,key)){
-   phones.delete(key);c.close()
+   phones.delete(key);dropPhone(c)
   }
   for(const [key,details] of Object.entries(list)){
    const existing=phones.get(key)
    if(existing){
     if(details.answer&&!existing.answerSet){
      existing.answerSet=true
-     existing.setRemoteDescription({type:'answer',sdp:details.answer}).catch(()=>{existing.close();showAudience()})
+     existing.setRemoteDescription({type:'answer',sdp:details.answer}).catch(()=>{dropPhone(existing);showAudience()})
     }
     continue
    }
@@ -102,7 +110,18 @@ export function monitor(body,api,toast,tablet=false){
     const c=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]})
     phones.set(key,c)
     c.onconnectionstatechange=()=>{if(phones.get(key)===c)showAudience()}
-    for(const track of stream.getTracks())c.addTransceiver(track,{direction:'sendonly',streams:[stream]})
+    c.listening=!!details.listen
+    if(details.listen&&details.talk)c.ontrack=event=>{
+     if(event.track.kind!=='audio'||phones.get(key)!==c)return
+     const player=c.speaker=new Audio()
+     player.srcObject=new MediaStream([event.track])
+     player.play().catch(()=>{})
+    }
+    for(const track of stream.getTracks()){
+     if(details.listen&&track.kind==='video')continue
+     const duplex=details.listen&&details.talk&&track.kind==='audio'
+     c.addTransceiver(track,{direction:duplex?'sendrecv':'sendonly',streams:[stream]})
+    }
     offerPhone(key,c).catch(()=>{c.close();showAudience()})
    }catch{phones.get(key)?.close()}
   }
@@ -146,7 +165,7 @@ export function monitor(body,api,toast,tablet=false){
  const signal=(op,extra={})=>api('signal',{op,id,viewer,...extra})
  function close(note='Verbinding gestopt.'){
   if(resume){resume.hidden=true;resume.onclick=null;video.onplaying=sound.onplaying=null}
-  for(const c of phones.values())c.close()
+  for(const c of phones.values())dropPhone(c)
   phones.clear()
   clearTimeout(interruption);clearTimeout(sessionTimer);clearInterval(health)
   if(sound){sound.pause();sound.srcObject=null;sound.hidden=true}
@@ -236,7 +255,7 @@ export function monitor(body,api,toast,tablet=false){
  async function poll(epoch){
   if(epoch!==run||disposed||!active)return
   try{
-   if(host&&Date.now()-last>10000){await signal('pulse');last=Date.now();if(epoch!==run)return}
+   if(host&&Date.now()-last>10000){await signal('pulse',{hearing:[...phones].filter(([,c])=>c.listening&&c.connectionState==='connected').map(([key])=>key)});last=Date.now();if(epoch!==run)return}
    const v=await api('signals')
    if(epoch!==run)return
    if(!v.id||v.id!==id||(!host&&v.viewer!==viewer))return close('Sessie beëindigd of vervangen.')
