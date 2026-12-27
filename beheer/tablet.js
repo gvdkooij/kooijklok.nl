@@ -94,14 +94,14 @@ function diagnostics(body){
  }
  return {draw,version:()=>version}
 }
-export function tablet(body,s,api,toast){
+export function tablet(body,s,api,toast,monitor){
  const buttons=(pairs)=>Object.entries(pairs).map(([op,text])=>`<button class="soft" data-op="${op}">${text}</button>`).join('')
- body.innerHTML=`<div class="grid tabletGrid"><section class="panel stack">
- <div class="previewTitle"><h2>Op de tablet</h2><button id="enlarge" class="soft" disabled>Vergroten</button></div>
+ body.innerHTML=`<div class="grid tabletGrid"><div class="stack"><div id="babyLive" hidden></div><section class="panel stack">
+ <div class="previewTitle"><h2>Klokscherm</h2><button id="enlarge" class="soft" disabled>Vergroten</button></div>
  <div class="tabletFrame"><img id="frame" hidden alt="Actueel beeld van de Kooijklok"><span id="placeholder">Beeld ophalen…</span></div>
  <small id="fresh">Het eerste beeld kan tot 15 seconden duren.</small>
  <dialog id="largeFrame"><button id="shrink">Sluiten</button><img alt="Vergroot klokbeeld"></dialog>
- </section><div class="stack"><section class="panel stack">
+ </section></div><div class="stack"><section class="panel stack">
  <h2>Kooijklok op Android</h2><strong id="connection">Status ophalen…</strong>
  <p id="details"></p>
  <div id="actions" class="stack" hidden>
@@ -123,6 +123,16 @@ export function tablet(body,s,api,toast){
  const info=diagnostics(body)
  const el=id=>body.querySelector('#'+id)
  let done=false,timer,expiry,init=false,last='',stale,sequence=0
+ const live=el('babyLive')
+ let disconnect
+ function babyPanel(show){
+  if(show&&!disconnect){
+   live.hidden=false
+   disconnect=monitor(live,api,toast,false,true)
+  }else if(!show&&disconnect){
+   disconnect();disconnect=null;live.replaceChildren();live.hidden=true
+  }
+ }
  const frame=el('frame'),dialog=el('largeFrame'),big=dialog.querySelector('img')
  el('enlarge').onclick=()=>dialog.showModal()
  el('shrink').onclick=()=>dialog.close()
@@ -137,7 +147,7 @@ export function tablet(body,s,api,toast){
   if(age>12)return clearFrame('Wachten op een actueel beeld…')
   if(t.screen==='background')return clearFrame('Kooijklok staat op de achtergrond')
   if(t.screen==='night')return clearFrame('Nachtstand · scherm zwart')
-  if(t.baby)return clearFrame('Voorvertoning gepauzeerd tijdens de babyfoon')
+  if(t.baby&&!frameId&&!last)return clearFrame('Klokbeeld ophalen… Tijdens de babyfoon is app 1.16 of hoger nodig.')
   if(!t.previewCapable)return clearFrame('Werk de Kooijklok-app bij naar versie 1.1')
   if(!t.focused)return clearFrame('Het klokvenster is niet actief')
   if(!frameId||(!jpeg&&last!==frameId))return clearFrame('Beeld ophalen… Dit kan tot 15 seconden duren.')
@@ -145,7 +155,7 @@ export function tablet(body,s,api,toast){
    last=frameId;frame.src=big.src='data:image/jpeg;base64,'+jpeg
    el('placeholder').textContent='';frame.hidden=false;el('enlarge').disabled=false
   }
-  el('fresh').textContent='Ontvangen om '+new Date(Date.now()-age*1000).toLocaleTimeString('nl-NL')+' · automatisch vernieuwd'
+  el('fresh').textContent=(t.baby?'Alleen de klok · ':'')+'Ontvangen om '+new Date(Date.now()-age*1000).toLocaleTimeString('nl-NL')+' · automatisch vernieuwd'
   clearTimeout(stale);stale=setTimeout(()=>{if(!done)clearFrame('Wachten op verbinding…')},(13-age)*1000)
  }
  frame.onerror=()=>{if(!done&&frame.hasAttribute('src'))clearFrame('Beeld kon niet worden geladen')}
@@ -163,6 +173,7 @@ export function tablet(body,s,api,toast){
  if(document.hidden||done)return
  const seq=++sequence
  const res=await api('tablet-status',{watch:true,last,logId:info.version()});const {stats:t,age,pending,frameId,jpeg}=res;if(done||seq!==sequence||document.hidden)return
+ babyPanel(!!t?.baby&&age<=45)
  info.draw(t,age,res)
  draw(t,age,frameId,jpeg)
  const online=t&&age<=45
@@ -183,5 +194,5 @@ export function tablet(body,s,api,toast){
   else poll()
  }
  document.addEventListener('visibilitychange',visibility)
- poll();return ()=>{done=true;clearTimeout(timer);clearTimeout(expiry);clearFrame('');document.removeEventListener('visibilitychange',visibility)}
+ poll();return ()=>{done=true;babyPanel(false);clearTimeout(timer);clearTimeout(expiry);clearFrame('');document.removeEventListener('visibilitychange',visibility)}
 }
