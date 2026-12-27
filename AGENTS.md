@@ -49,7 +49,7 @@ adb shell input keyevent KEYCODE_HOME
 
 ### Geïnstalleerde versie op 27 december 2026
 
-Versie 1.12 (versionCode 13) volgt op 1.11 (versionCode 12). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
+Versie 1.13 (versionCode 14) volgt op 1.12 (versionCode 13). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
 
 ### Volumetoetsen vanaf 1.11
 
@@ -167,11 +167,11 @@ adb shell dumpsys accessibility | grep -E 'Bound services:|Enabled services:'
 - Controleer in **Beheer → Tablet** de actuele status, acculading en blokkering. Kies **Rooster volgen**. In **Beheer → Scherm** bepaalt de beheerder of het nachtinterval actief is. Behoud de gekozen tijden en aan/uit-instelling. Bij deze installatie stond het rooster uit met 22.00–07.00 als opgeslagen tijden. Overdag blijft de klok wakker. De nachtstand toont zwart op minimale helderheid en laat het paneel technisch aan.
 - Test de babyfoon uitsluitend met passende toestemming en zorgafspraken. Start lokaal via het volumemenu. Kies daarna op de telefoon **Beheer → Babyfoon → Meekijken**. De rode stopknop blijft bereikbaar. De sessie stopt bij het verlaten van de app en bij nachtstand, met de hieronder beschreven uitzondering. Er is geen automatische camerastart.
 
-### Beeld en geluid gedurende 24 uur (1.12)
+### Beeld en geluid gedurende 48 uur (1.13)
 
 Op de A10 bij **Settings → Connected devices → Smart tablet dock → tandwiel** moet **Phone calls uit** en **Media audio aan** staan. Controleer dit na opnieuw koppelen en bij beeld zonder geluid. Op 27 december 2026 viel de microfoon uit bij herhaald wisselen van de bluetoothroute. Na uitschakelen van Phone calls en lokaal herstarten van de babyfoon bevestigde de gebruiker geluid op de Pixel. Instellingen openen stopt de uitzending. Laat de gebruiker zelf lokaal opnieuw starten en controleer na een minuut met `cmd appops get nl.kooijklok.app RECORD_AUDIO` op `running`.
 
-Kies lokaal via `--++--` de laatste optie **Beeld en geluid · 24 uur**. Bevestig alleen met toestemming voor camera en microfoon, ook tijdens de geplande nachtstand. Alleen deze keuze loopt door tijdens het nachtrooster. De klok wordt donker en de camerabalk en rode stopknop blijven zichtbaar. Handmatig donker zetten, stoppen, verlaten van de app en herstart beëindigen de sessie. Geen automatische camerastart. Zorg voor netvoeding. Controleer in Beheer de eindtijd. De tablet geeft `#video=1440` door en de server accepteert deze duur alleen voor de gekoppelde tablet. Standaardvideo blijft maximaal 8 uur. Alleen geluid blijft afzonderlijk instelbaar.
+Kies lokaal via `--++--` de laatste optie **Beeld en geluid · 48 uur**. Bevestig alleen met toestemming voor camera en microfoon, ook tijdens de geplande nachtstand. Alleen deze keuze loopt door tijdens het nachtrooster. De klok wordt donker en de camerabalk en rode stopknop blijven zichtbaar. Handmatig donker zetten, stoppen, verlaten van de app en herstart beëindigen de sessie. Geen automatische camerastart. Zorg voor netvoeding. Controleer in Beheer de eindtijd. De tablet geeft `#video=2880` door en de server accepteert deze duur alleen voor de gekoppelde tablet. Versie 1.12 behoudt de oorspronkelijke limiet van 24 uur. Standaardvideo blijft maximaal 8 uur. Alleen geluid blijft afzonderlijk instelbaar.
 
 ### Zorgmodus met alleen geluid (versie 1.4)
 
