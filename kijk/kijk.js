@@ -23,7 +23,8 @@ function failure(err){
  if(err?.status===401){
   retry.hidden=true;form.hidden=false
   say('Vul één keer de acht cijfers uit Beheer in.')
- }else if(err?.status===409)say('De verbinding is overgenomen of de uitzending is gestopt.')
+ }else if(err?.status===429)say(err.message)
+ else if(err?.status===409)say('De verbinding is overgenomen of de uitzending is gestopt.')
 }
 function prompt(){
  play.textContent=video.paused?'Afspelen met geluid':'Geluid aanzetten'
