@@ -107,35 +107,58 @@ function login(){
 $session=digest($_COOKIE['__Host-beheer']??'');
 $admin=($a['sessions'][$session]??0)>$now;
 $device=isset($a['device'])&&hash_equals($a['device'],digest($_COOKIE['__Host-klok']??''));
-// One paired browser, restricted to receiving an existing session.
+// Each viewer has an independent cookie. Keep the original cookie working.
+function kijkDevices($now){
+ $k=getj('kijk.json');
+ if(isset($k['hash'])){
+  $k['devices'][substr(digest($k['hash']),0,24)]=['name'=>'Eerste telefoon','hash'=>$k['hash'],'until'=>$k['until']];
+  unset($k['hash'],$k['until']);
+ }
+ $k['devices']=array_filter($k['devices']??[],fn($d)=>$d['until']>$now);
+ return $k;
+}
+function removeViewer($entry){
+ $live=getj('live.json');
+ if(!$live)return;
+ if(($live['guest']??null)==='kijk-'.$entry['hash'])unset($live['guest'],$live['viewer'],$live['offer'],$live['answer']);
+ foreach($live['phones']??[] as $id=>$item)if($item['owner']===$entry['hash'])unset($live['phones'][$id]);
+ savej('live.json',$live);
+}
 $watchOnly=false;
 if(str_starts_with($action,'kijk-')){
- $k=getj('kijk.json');
+ $k=kijkDevices($now);
  $hash=digest($_COOKIE['__Host-kijk']??'');
- $known=($k['until']??0)>$now&&hash_equals($k['hash']??'',$hash);
+ $known=array_search($hash,array_column($k['devices'],'hash'),true)!==false;
  if(in_array($action,['kijk-code','kijk-status','kijk-revoke'],true)){
   if(!$admin)fail('Log in bij beheer.',403);
-  if($action==='kijk-status')out(['paired'=>($k['until']??0)>$now]);
-  if($action==='kijk-code'){
-   $pin=(string)random_int(10000000,99999999);
-   $k['pending']=['hash'=>digest($pin),'until'=>$now+600,'tries'=>0];
-   savej('kijk.json',$k);out(['pin'=>$pin]);
+  if($action==='kijk-status'){
+   $list=[];
+   foreach($k['devices'] as $did=>$d)$list[]=['id'=>$did,'name'=>$d['name'],'until'=>$d['until']];
+   out(['paired'=>!!$list,'devices'=>$list,'pending'=>($k['pending']['until']??0)>$now]);
   }
+  if($action==='kijk-revoke'){
+   $did=$b['device']??'';
+   if($did==='pending')unset($k['pending']);
+   elseif(validid($did)&&isset($k['devices'][$did])){
+    removeViewer($k['devices'][$did]);unset($k['devices'][$did]);
+   }else fail('Kies een telefoon. Vernieuw eerst Beheer.',409);
+   savej('kijk.json',$k);out(['ok'=>true]);
+  }
+  $name=label($b['name']??('Telefoon '.(count($k['devices'])+1)),48);
+  foreach($k['devices'] as $d)if(strcasecmp($name,$d['name'])===0)fail('Kies een andere naam.');
+  $pin=(string)random_int(10000000,99999999);
+  $k['pending']=['name'=>$name,'hash'=>digest($pin),'until'=>$now+600,'tries'=>0];
+  savej('kijk.json',$k);out(['pin'=>$pin]);
  }
- if($action==='kijk-pair'||$action==='kijk-revoke'){
-  if($action==='kijk-pair'){
-   if(($k['pending']['until']??0)<=$now||$k['pending']['tries']>=6)fail('Vraag een nieuwe kijkcode.',403);
-   if(!is_string($b['pin']??null)||!hash_equals($k['pending']['hash'],digest($b['pin']))){
-    $k['pending']['tries']++;savej('kijk.json',$k);fail('Controleer de kijkcode.',403);
-   }
+ if($action==='kijk-pair'){
+  if(($k['pending']['until']??0)<=$now||$k['pending']['tries']>=6)fail('Vraag een nieuwe kijkcode.',403);
+  if(!is_string($b['pin']??null)||!hash_equals($k['pending']['hash'],digest($b['pin']))){
+   $k['pending']['tries']++;savej('kijk.json',$k);fail('Controleer de kijkcode.',403);
   }
-  $live=getj('live.json');
-  if(isset($k['hash'])&&($live['guest']??null)==='kijk-'.$k['hash']){
-   unset($live['guest'],$live['viewer'],$live['offer'],$live['answer']);savej('live.json',$live);
-  }
-  if($action==='kijk-revoke'){savej('kijk.json',[]);out(['ok'=>true]);}
+  foreach($k['devices'] as $did=>$d)if($d['hash']===$hash){removeViewer($d);unset($k['devices'][$did]);}
   $key=token();$end=$now+365*86400;
-  savej('kijk.json',['hash'=>digest($key),'until'=>$end]);cookieK('kijk',$key,$end);out(['ok'=>true]);
+  $k['devices'][shortid()]=['name'=>$k['pending']['name']??'Telefoon','hash'=>digest($key),'until'=>$end];
+  unset($k['pending']);savej('kijk.json',$k);cookieK('kijk',$key,$end);out(['ok'=>true]);
  }
  if(!$known)fail('Koppel deze telefoon.',401);
  if($action==='kijk-check')out(['ok'=>true]);
@@ -332,11 +355,45 @@ switch($action){
  case 'signals':case 'signal':
   $v=getj('live.json');
   if(($v['expires']??0)<=$now){$v=[];@unlink(DIR.'live.json');}
-  if($watchOnly){
-   if($action==='signals'&&($v['guest']??null)!==$session)out(array_intersect_key($v,array_flip(['id','limit','audioOnly'])));
-   if(($b['op']??'')==='answer'&&(!is_string($b['sdp']??null)||preg_match('/^a=send(only|recv)/mi',$b['sdp'])))fail('Alleen ontvangen.',403);
+  if($watchOnly&&($b['op']??'')==='answer'&&(!is_string($b['sdp']??null)||strlen($b['sdp'])>100000||preg_match('/^a=send(only|recv)/mi',$b['sdp'])))fail('Alleen ontvangen.',403);
+  if(isset($v['phones'])){
+   $owners=array_column(kijkDevices($now)['devices'],'hash');
+   $mine=null;
+   foreach($v['phones'] as $vid=>$item){
+    if($item['seen']<$now-24||!in_array($item['owner'],$owners,true)){unset($v['phones'][$vid]);continue;}
+    if($watchOnly&&$item['owner']===$hash)$mine=$vid;
+   }
+   if($watchOnly){
+    $info=array_intersect_key($v,array_flip(['id','limit','audioOnly']));
+    if($action==='signals'){
+     if(!$mine)out($info);
+     if($v['phones'][$mine]['seen']<$now-5){$v['phones'][$mine]['seen']=$now;savej('live.json',$v);}
+     out($info+['viewer'=>$mine,'offer'=>$v['phones'][$mine]['offer']??null]);
+    }
+    if(($b['id']??null)!==$v['id'])fail('Sessie afgelopen.',409);
+    if($b['op']==='watch'){
+     if($mine)unset($v['phones'][$mine]);
+     if(count($v['phones'])>=4)fail('Er kijken al vier telefoons mee. Probeer het later opnieuw.',429);
+     $mine=shortid();$v['phones'][$mine]=['owner'=>$hash,'seen'=>$now];
+    }elseif(!$mine||$mine!==($b['viewer']??null))fail('Sessie vervangen.',409);
+    elseif($b['op']==='leave')unset($v['phones'][$mine]);
+    elseif($b['op']==='answer')$v['phones'][$mine]['answer']=$b['sdp'];
+    savej('live.json',$v);out(['viewer'=>$mine]);
+   }
+   if($sender&&($b['op']??'')==='offer'&&isset($b['phone'])){
+    $vid=$b['phone'];
+    if($session!==$v['host']||($b['id']??null)!==$v['id']||!validid($vid)||!isset($v['phones'][$vid]))fail('Kijker vertrokken.',409);
+    if(!is_string($b['sdp']??null)||strlen($b['sdp'])>100000)fail('Ongeldig aanbod.');
+    $v['phones'][$vid]['offer']=$b['sdp'];savej('live.json',$v);out(['ok'=>true]);
+   }
   }
-  if($action==='signals'){if($sender&&($v['host']??'')!==$session)fail('Geen eigen sessie.',403);unset($v['host'],$v['guest']);out($v);}
+  if($watchOnly&&$action==='signals'&&($v['guest']??null)!==$session)out(array_intersect_key($v,array_flip(['id','limit','audioOnly'])));
+  if($action==='signals'){
+   if($sender&&($v['host']??'')!==$session)fail('Geen eigen sessie.',403);
+   if($sender&&isset($v['phones']))$v['phones']=array_map(fn($p)=>['answer'=>$p['answer']??null],$v['phones']);
+   else unset($v['phones']);
+   unset($v['host'],$v['guest']);out($v);
+  }
   $op=$b['op'];$id=$b['id']??'';
   if($op==='open'){
    $minutes=$b['minutes']??0;
@@ -344,6 +401,7 @@ switch($action){
    if($videoMinutes!==480&&($videoMinutes!==1440||!$sender||$minutes!==0))fail('Ongeldige videoduur.',403);
    if(!in_array($minutes,[0,5,30,60,120,240,480,1440],true)||($minutes&&!$sender))fail('Ongeldige sessie.',403);
    $v=['host'=>$session,'id'=>shortid(),'expires'=>$now+40,'limit'=>$now+($minutes?:$videoMinutes)*60,'audioOnly'=>$minutes>0];
+   if($sender&&($b['multi']??false)===true)$v['phones']=[];
   }
   elseif(!$v||$id!==$v['id'])fail('Sessie afgelopen.',409);
   elseif(in_array($op,['close','pulse','offer'],true)&&$v['host']!==$session)fail('Alleen de zender kan dit wijzigen.',403);
@@ -355,13 +413,14 @@ switch($action){
    unset($v['guest'],$v['viewer'],$v['offer'],$v['answer']);
   }
   elseif($op==='watch'||$op==='rejoin'){
+   if($watchOnly&&isset($v['guest'])&&$v['guest']!==$session)fail('Deze oudere sessie heeft al een kijker. Start de babyfoon opnieuw op de tablet.',429);
    if($op==='rejoin'&&(empty($v['audioOnly'])||($v['guest']??null)!==$session||!isset($v['viewer'])||$v['viewer']!==($b['viewer']??'')))fail('Verbinding beëindigd.',409);
    $v['guest']=$session;$v['viewer']=shortid();unset($v['offer'],$v['answer']);}
   elseif(in_array($op,['offer','answer'],true)&&isset($v['viewer'])&&$b['viewer']===$v['viewer']){
    if(strlen($b['sdp'])>100000)fail('Te veel gegevens.');
    $v[$op]=$b['sdp'];
   }else fail('Verbinding vervangen.',409);
-  savej('live.json',$v);unset($v['host'],$v['guest']);out($v);
+  savej('live.json',$v);unset($v['host'],$v['guest'],$v['phones']);out($v);
  default:fail('Onbekende actie.',404);
 }
 savej('state.json',$s);out(['ok'=>true,'id'=>$id??null]);
