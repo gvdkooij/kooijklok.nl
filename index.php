@@ -196,5 +196,5 @@ window.addEventListener('online',weather)
 
 
 </script>
-<script type="module" src="/clock.js?v=private3"></script>
+<script type="module" src="/clock.js?v=portrait1"></script>
 </html>

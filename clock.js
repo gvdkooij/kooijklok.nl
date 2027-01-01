@@ -16,7 +16,13 @@ function render(){
   shown=id
   const p=el('#picture');p.hidden=true
   if(id){
-   p.onload=()=>{if(shown===id)p.hidden=false}
+   p.onload=()=>{
+    if(shown!==id)return
+    // Allow for rounding when the uploader resizes the photo to 1600 px.
+    const portrait=Math.abs(p.naturalWidth/p.naturalHeight-9/16)<0.005
+    p.style.objectFit=portrait?'contain':'cover'
+    p.hidden=false
+   }
    p.onerror=()=>{p.hidden=true;shown=''}
    p.src='/api.php?do=photo&id='+id
   }else p.removeAttribute('src')
