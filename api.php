@@ -107,6 +107,60 @@ function login(){
 $session=digest($_COOKIE['__Host-beheer']??'');
 $admin=($a['sessions'][$session]??0)>$now;
 $device=isset($a['device'])&&hash_equals($a['device'],digest($_COOKIE['__Host-klok']??''));
+function storePhoto(array $b,array $s):never{
+  $album=$b['album'];if(!isset($s['albums'][$album]))fail('Kies een album.');
+  // Onder de bestaande exclusieve lock ook een verloren antwoord veilig opvangen.
+  $uploadKey=$b['uploadKey']??'';
+  if($uploadKey!==''){
+   if(!is_string($uploadKey)||!preg_match('/^[a-f0-9]{32}$/D',$uploadKey))fail('Ongeldige uploadcode.');
+   foreach($s['photos'] as $pid=>$photo){
+    if($photo['album']===$album&&($photo['uploadKey']??null)===$uploadKey)out(['ok'=>true,'id'=>$pid]);
+   }
+  }
+  $f=$_FILES['file']??null;if(!$f||$f['error']||$f['size']>1800000)fail('Foto te groot of niet ontvangen.');
+  if(count($s['photos'])>=500)fail('Maximaal 500 foto’s.');
+  $info=@getimagesize($f['tmp_name']);
+  if(!$info||$info[2]!==IMAGETYPE_JPEG||max($info[0],$info[1])>2200)fail('Ongeldige foto.');
+  $id=shortid();if(!move_uploaded_file($f['tmp_name'],DIR.$id.'.jpg'))fail('Upload mislukt.');
+  $s['photos'][$id]=['album'=>$album,'name'=>label($b['name'],250),'uploadKey'=>$uploadKey];savej('state.json',$s);out(['ok'=>true,'id'=>$id]);
+}
+// Uploadsessies staan volledig los van beheersessies.
+if($action==='login'){
+ rate('login-'.substr(digest($_SERVER['REMOTE_ADDR']),0,20),12);
+ $user=$b['user']??'';$pass=$b['pass']??'';
+ if(!is_string($user)||!is_string($pass))fail('Ongeldige invoer.');
+ if(isset($a['uploader'])&&$user===$a['uploader']['user']){
+  if(!password_verify($pass,$a['uploader']['hash']))fail('Onjuiste gebruikersnaam of wachtwoord.',401);
+  $key=token();$end=$now+43200;
+  $sessions=array_filter($a['uploader']['sessions'],fn($v)=>$v>$now);
+  $a['uploader']['sessions']=array_slice($sessions,-9,null,true);
+  $a['uploader']['sessions'][digest($key)]=$end;
+  savej('account.json',$a);cookieK('beheer',$key,$end);out(['ok'=>true]);
+ }
+ if(!password_verify($pass,$a['hash'])||$user!==$a['user'])fail('Onjuiste gebruikersnaam of wachtwoord.',401);
+ login();
+}
+if(($a['uploader']['sessions'][$session]??0)>$now){
+ if($action==='state')out(['uploadOnly'=>true,'albums'=>$s['albums']]);
+ if($action==='upload')storePhoto($b,$s);
+ if($action==='logout'){
+  unset($a['uploader']['sessions'][$session]);
+  savej('account.json',$a);cookieK('beheer','',1);out(['ok'=>true]);
+ }
+ fail('Dit account mag alleen foto’s toevoegen.',403);
+}
+if($action==='uploader'){
+ if(!$admin)fail('Alleen voor beheer.',403);
+ $op=$b['op']??'';
+ if($op==='disable'){
+  unset($a['uploader']);savej('account.json',$a);out(['ok'=>true]);
+ }
+ if($op!==(isset($a['uploader'])?'reset':'create'))fail('Vernieuw de pagina.');
+ $name=$a['uploader']['user']??($a['user']==='foto'?'upload':'foto');
+ $password=bin2hex(random_bytes(12));
+ $a['uploader']=['user'=>$name,'hash'=>password_hash($password,PASSWORD_DEFAULT),'sessions'=>[]];
+ savej('account.json',$a);out(['user'=>$name,'password'=>$password]);
+}
 // Each viewer has an independent cookie. Keep the original cookie working.
 function kijkDevices($now){
  $k=getj('kijk.json');
@@ -173,11 +227,7 @@ if(str_starts_with($action,'kijk-')){
  $action=$b['op']==='signals'?'signals':'signal';
 }
 if(str_starts_with($action,'phone-'))phoneAction($action,$b,$now,$admin,$lock);
-if($action==='login'){
- rate('login-'.substr(digest($_SERVER['REMOTE_ADDR']),0,20),12);
- if(!password_verify($b['pass']??'',$a['hash'])||$b['user']!==$a['user'])fail('Onjuiste gebruikersnaam of wachtwoord.',401);
- login();
-}
+
 if($action==='agent'){
  if(!hash_equals($a['agent'],digest($b['key']??'')))fail('Geen toegang.',403);
  touch(DIR.'agent-seen');out($s['night']);
@@ -226,7 +276,7 @@ if($action==='view'||$action==='state'){
  $s['agenda']=(bool)$s['agenda'];$s['paired']=isset($a['device']);$s['device']=$device;
  $s['agentSeen']=is_file(DIR.'agent-seen')?filemtime(DIR.'agent-seen'):0;
  if($action==='view'&&str_contains($_SERVER['HTTP_USER_AGENT']??'','KooijklokApp/'))$s['night']['on']=false;
- if($action==='state')$s['user']=$a['user'];
+ if($action==='state'){$s['user']=$a['user'];$s['uploader']=$a['uploader']['user']??null;}
  out($s);
 }
 $sender=!$admin&&$device&&in_array($action,['signal','signals'],true);
@@ -298,6 +348,7 @@ switch($action){
  case 'password':
   if(!password_verify($b['old']??'',$a['hash']))fail('Huidig wachtwoord onjuist.');
   $user=label($b['user'],64);
+  if($user===($a['uploader']['user']??null))fail('Deze naam is al in gebruik.');
   if(strlen($b['pass'])<14||strlen($b['pass'])>72)fail('Gebruik 14 tot 72 tekens.');
   $a['user']=$user;$a['hash']=password_hash($b['pass'],PASSWORD_DEFAULT);$a['sessions']=[];login();
  case 'pair':
@@ -337,22 +388,7 @@ switch($action){
   $s['agenda']=$url;break;
  case 'album':
   $id=shortid();$s['albums'][$id]=label($b['name']);break;
- case 'upload':
-  $album=$b['album'];if(!isset($s['albums'][$album]))fail('Kies een album.');
-  // Onder de bestaande exclusieve lock ook een verloren antwoord veilig opvangen.
-  $uploadKey=$b['uploadKey']??'';
-  if($uploadKey!==''){
-   if(!is_string($uploadKey)||!preg_match('/^[a-f0-9]{32}$/D',$uploadKey))fail('Ongeldige uploadcode.');
-   foreach($s['photos'] as $pid=>$photo){
-    if($photo['album']===$album&&($photo['uploadKey']??null)===$uploadKey)out(['ok'=>true,'id'=>$pid]);
-   }
-  }
-  $f=$_FILES['file']??null;if(!$f||$f['error']||$f['size']>1800000)fail('Foto te groot of niet ontvangen.');
-  if(count($s['photos'])>=500)fail('Maximaal 500 foto’s.');
-  $info=@getimagesize($f['tmp_name']);
-  if(!$info||$info[2]!==IMAGETYPE_JPEG||max($info[0],$info[1])>2200)fail('Ongeldige foto.');
-  $id=shortid();if(!move_uploaded_file($f['tmp_name'],DIR.$id.'.jpg'))fail('Upload mislukt.');
-  $s['photos'][$id]=['album'=>$album,'name'=>label($b['name'],250),'uploadKey'=>$uploadKey];break;
+ case 'upload':storePhoto($b,$s);
  case 'rule':
   $id=$b['id']?:shortid();$album=$b['album'];$photo=$b['photo']??'';
   if(!validid($id)||!isset($s['albums'][$album])||($photo&&($s['photos'][$photo]['album']??'')!==$album))fail('Kies een album en foto.');

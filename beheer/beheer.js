@@ -42,10 +42,32 @@ headings.push('OwnTracks')
 descriptions.push('Controleer de verbinding, de laatste melding en de afstand tot je bestemming.')
 paths.push('M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10')
 const weekdays=['Ma','Di','Wo','Do','Vr','Za','Zo']
+function uploadAccess(result){
+ const box=$('#uploadAccess')
+ box.innerHTML=s.uploader?`<p>Gebruikersnaam <strong>${esc(s.uploader)}</strong></p>
+ <div class="row"><button data-access="reset">Nieuw wachtwoord maken</button><button class="danger" data-access="disable">Fotoaccount uitschakelen</button></div>`:'<button data-access="create">Fotoaccount aanmaken</button>'
+ if(result?.password){
+  const label=document.createElement('label')
+  label.textContent='Eenmalig zichtbaar wachtwoord · bewaar dit nu'
+  const input=document.createElement('input')
+  input.readOnly=true;input.value=result.password;input.onclick=()=>input.select()
+  label.append(input);box.prepend(label)
+ }
+}
 function render(i=page){
  stop();stop=()=>{};page=i
  if(!s)return login()
  $('#logout').hidden=false
+ if(s.uploadOnly){
+  if(!s.albums[album])album=''
+  root.innerHTML=`<h1>Foto’s toevoegen</h1><p class="lead">Kies een bestaand album en selecteer je foto’s.</p>
+   <div class="panel stack">${count(s.albums)?`<form id="upload" class="stack">
+   <label>Album<select id="choose" required><option value="">Kies een album</option>${albumOpts(album)}</select></label>
+   <label>Foto’s selecteren<input type="file" id="files" accept="image/*" multiple required></label>
+   <div id="progress" role="status"></div><button>Foto’s uploaden</button></form>`:'Er zijn nog geen albums. Vraag de beheerder een album te maken.'}</div>`
+  if($('#choose'))$('#choose').onchange=e=>{album=e.target.value}
+  return
+ }
  root.innerHTML=`<nav>${names.map((n,j)=>btn(icon(j)+n,j,i===j?'active':'')).join('')}</nav><h1>${headings[i]}</h1><p class="lead">${descriptions[i]}</p><div id="body"></div>`
  const body=$('#body'),n=s.night,agent=Date.now()/1000-s.agentSeen<100
  if(i===0){
@@ -176,7 +198,10 @@ function render(i=page){
   stop=()=>{clear();previous()}
  }
  if(i===6)stop=tablet(body,s,api,toast,monitor)
- if(i===7)body.innerHTML=`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
+ if(i===7)body.innerHTML=`<div class="panel stack"><h2>Fotoaccount</h2>
+ <p>Alleen foto’s toevoegen aan bestaande albums. Bestaande foto’s en instellingen zijn afgeschermd.</p>
+ <div id="uploadAccess"></div></div>`+`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
+ if(i===7)uploadAccess()
 }
 
 function planning(body){
@@ -233,12 +258,13 @@ root.onsubmit=e=>{
  const form=e.target,id=form.id,f=new FormData(form),b=Object.fromEntries(f)
  run(async()=>{
   if(id==='upload'){
-   const files=[...$('#files').files],failed=[]
+   const files=[...$('#files').files],failed=[],destination=album
+   $('#choose').disabled=true;$('#files').disabled=true
    for(const [j,file] of files.entries()){
     if(!$('#progress'))break
     $('#progress').textContent=`Foto ${j+1} van ${files.length} wordt verwerkt…`
     try{
-     const fd=new FormData();fd.set('album',album);fd.set('name',file.name.slice(0,60));fd.set('file',await resize(file),'foto.jpg')
+     const fd=new FormData();fd.set('album',destination);fd.set('name',file.name.slice(0,60));fd.set('file',await resize(file),'foto.jpg')
      await uploadPhoto(fd,attempt=>{
       const progress=$('#progress')
       if(progress)progress.textContent='Foto '+(j+1)+' van '+files.length+' uploaden · poging '+attempt+' van 3…'
@@ -246,6 +272,8 @@ root.onsubmit=e=>{
     }catch(err){failed.push(file.name+' ('+err.message+')')}
    }
    try{await refresh()}catch{
+    if($('#choose'))$('#choose').disabled=false
+    if($('#files'))$('#files').disabled=false
     toast('Album niet vernieuwd. Controleer na herstel van de verbinding welke foto’s zijn opgeslagen.',true)
     return
    }
@@ -270,6 +298,14 @@ document.onclick=e=>{
  const b=e.target.closest('button')
  if(!b||busy)return
  const d=b.dataset
+ if(d.access){
+  if(d.access!=='create'&&!confirm('Dit meldt alle gebruikers van het fotoaccount af. Doorgaan?'))return
+  return run(async()=>{
+   const result=await api('uploader',{op:d.access})
+   s.uploader=result.user||null
+   uploadAccess(result)
+  })
+ }
  if(d.page!=null){edit='';history.replaceState(null,'',d.page==='8'?'#owntracks':d.page==='6'?'#tablet':location.pathname);render(Number(d.page));window.scrollTo(0,0);return}
  if(d.edit){edit=d.edit;render();window.scrollTo(0,0);return}
  if(b.id==='logout')return run(async()=>{await api('logout',{});login()})
