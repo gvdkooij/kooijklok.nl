@@ -1,7 +1,7 @@
 import {ridePanel} from './rides.js'
 import {tablet} from './tablet.js?v=6'
 import {diagnostic,panels} from './diagnose.js?v=5'
-import {events,eventLabel} from '../display.js'
+import {events,eventLabel,active} from '../display.js'
 import {monitor} from './live.js?v=12'
 const $=q=>document.querySelector(q), root=$('#root'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const list=o=>Object.entries(o||{}),count=o=>list(o).length
@@ -249,8 +249,21 @@ function overlapNote(rule,id){
 function planning(body){
  if(!count(s.photos)){body.innerHTML='<div class="panel stack"><p>Maak een album en voeg eerst foto’s toe.</p>'+btn('Naar albums',3)+'</div>';return}
  const r=s.rules[edit]||{days:['1','2','3','4','5','6','7'],start:'09:00',end:'18:00',album:album||Object.values(s.photos)[0].album}
- body.innerHTML=`<div class="grid"><form class="panel stack" id="rule"><h2>${edit?'Moment wijzigen':'Nieuw fotomoment'}</h2><label>Album<select name="album" id="ra">${albumOpts(r.album)}</select></label><label>Foto<select name="photo" id="rp"></select></label><img hidden id="preview" alt="Gekozen foto" width="140"><div class="days">${weekdays.map((day,j)=>`<label>${day}<input name="days" type="checkbox" value="${j+1}" ${r.days.includes(String(j+1))?'checked':''}></label>`).join('')}</div><div class="fields">${field('start','Vanaf','time',r.start,'required')}${field('end','Tot','time',r.end,'required')}</div><small>Gelijke tijden betekenen de hele dag. Bij een eindtijd na middernacht telt de startdag.</small><div class="fields">${field('from','Startdatum','date',r.from)}${field('to','Einddatum','date',r.to)}</div><small>Laat de datums leeg voor wekelijkse herhaling. Kies twee keer dezelfde datum voor één dag.</small><div id="overlap" class="notice" role="status" hidden></div><button>Moment opslaan</button>${edit?btn('Annuleren',4):''}</form>
- <div class="stack"><div class="panel stack"><h2>Geplande momenten</h2>${list(s.rules).map(([id,x])=>`<div class="stack line"><h3>${esc(s.albums[x.album])} · ${esc(s.photos[x.photo]?.name||'Hele album')}</h3><p>${x.days.length===7?'Dagelijks':x.days.map(day=>weekdays[day-1]).join(', ')} · ${x.start===x.end?'Hele dag':x.start+' – '+x.end}<br>${x.from?'Vanaf '+x.from:''} ${x.to?'t/m '+x.to:''}</p>${overlapNote(x,id)}<div class="row"><button class="soft" data-edit="${id}">Wijzigen</button>${del(id)}</div></div>`).join('')||'<p>Nog geen fotomomenten.</p>'}</div><form class="panel stack" id="seconds"><h2>Diavoorstelling</h2><p>Staande foto’s zijn volledig zichtbaar met donkere randen. Andere foto’s vullen het scherm en kunnen aan de randen worden bijgesneden. Overlappende momenten worden gecombineerd.</p>${field('seconds','Volgende foto na (seconden)','number',s.seconds,'min="5" max="3600" required')}<button>Tempo opslaan</button></form></div></div>`
+ body.innerHTML=`<div class="grid"><div class="panel stack"><h2>Geplande momenten (${count(s.rules)})</h2><button type="button" class="soft" id="newMoment">Nieuw fotomoment ↓</button>${list(s.rules).map(([id,x])=>`<div class="stack line"><h3><span data-now="${id}" hidden>Nu actief · </span>${esc(s.albums[x.album])} · ${esc(s.photos[x.photo]?.name||'Hele album')}</h3><p>${x.days.length===7?'Dagelijks':x.days.map(day=>['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'][day-1]).join(', ')} · ${x.start===x.end?'Hele dag':x.start+' – '+x.end}<br>${x.from?'Vanaf '+x.from:''} ${x.to?'t/m '+x.to:''}</p>${overlapNote(x,id)}<div class="row"><button class="soft" data-edit="${id}">Wijzigen</button>${del(id)}</div></div>`).join('')||'<p>Nog geen fotomomenten.</p>'}</div><div class="stack"><form class="panel stack" id="rule"><h2>${edit?'Moment wijzigen':'Nieuw fotomoment'}</h2><label>Album<select name="album" id="ra">${albumOpts(r.album)}</select></label><label>Foto<select name="photo" id="rp"></select></label><img hidden id="preview" alt="Gekozen foto" width="140"><div class="days">${weekdays.map((day,j)=>`<label>${day}<input name="days" type="checkbox" value="${j+1}" ${r.days.includes(String(j+1))?'checked':''}></label>`).join('')}</div><div class="fields">${field('start','Vanaf','time',r.start,'required')}${field('end','Tot','time',r.end,'required')}</div><small>Gelijke tijden betekenen de hele dag. Bij een eindtijd na middernacht telt de startdag.</small><div class="fields">${field('from','Startdatum','date',r.from)}${field('to','Einddatum','date',r.to)}</div><small>Laat de datums leeg voor wekelijkse herhaling. Kies twee keer dezelfde datum voor één dag.</small><div id="overlap" class="notice" role="status" hidden></div><button>Moment opslaan</button>${edit?btn('Annuleren',4):''}</form>
+ <form class="panel stack" id="seconds"><h2>Diavoorstelling</h2><p>Staande foto’s zijn volledig zichtbaar met donkere randen. Andere foto’s vullen het scherm en kunnen aan de randen worden bijgesneden. Overlappende momenten worden gecombineerd.</p>${field('seconds','Volgende foto na (seconden)','number',s.seconds,'min="5" max="3600" required')}<button>Tempo opslaan</button></form></div></div>`
+ const showActive=()=>{
+  const now=new Date()
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]))
+  const local=new Date(+parts.year,+parts.month-1,+parts.day,+parts.hour,+parts.minute)
+  for(const tag of body.querySelectorAll('[data-now]'))tag.hidden=!active(s.rules[tag.dataset.now],local)
+ }
+ showActive()
+ const interval=setInterval(showActive,10000)
+ stop=()=>clearInterval(interval)
+ $('#newMoment').onclick=()=>{
+  if(edit){edit='';render(4)}
+  $('#rule').scrollIntoView()
+ }
  const rp=$('#rp'),preview=$('#preview')
  rp.onchange=()=>{preview.hidden=!rp.value;if(rp.value)preview.src='/api.php?do=photo&id='+rp.value}
  $('#ra').onchange=()=>{
@@ -350,6 +363,7 @@ root.onsubmit=e=>{
   if(id==='album')album=r.id
   if(id==='login')page=location.hash==='#owntracks'?8:location.hash==='#tablet'?6:0
   await refresh()
+  if(id==='rule')window.scrollTo(0,0)
   if(id!=='login')toast('Opgeslagen')
  })
 }
@@ -365,8 +379,13 @@ document.onclick=e=>{
    uploadAccess(result)
   })
  }
- if(d.page!=null){edit='';history.replaceState(null,'',d.page==='8'?'#owntracks':d.page==='6'?'#tablet':location.pathname);render(Number(d.page));window.scrollTo(0,0);return}
- if(d.edit){edit=d.edit;render();window.scrollTo(0,0);return}
+ if(d.page!=null){edit='';history.replaceState(null,'',d.page==='8'?'#owntracks':d.page==='6'?'#tablet':location.pathname);window.scrollTo(0,0)
+  if(d.page==='4')return run(async()=>{
+   s=await api('state');render(4)
+   if(b.textContent.includes('Inplannen'))$('#rule')?.scrollIntoView()
+  })
+  render(Number(d.page));return}
+ if(d.edit){edit=d.edit;render();$('#rule').scrollIntoView();return}
  if(b.id==='logout')return run(async()=>{await api('logout',{});login()})
  if(b.id==='generate'){
  if(confirm('Wil je alleen DEZE browser als klok gebruiken? De huidige tablet verliest toegang. Doe dit uitsluitend in de browser van de bedoelde tablet.'))run(async()=>{await api('pair',{confirm:'replace-device'});location.replace('/')})
