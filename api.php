@@ -339,12 +339,20 @@ switch($action){
   $id=shortid();$s['albums'][$id]=label($b['name']);break;
  case 'upload':
   $album=$b['album'];if(!isset($s['albums'][$album]))fail('Kies een album.');
+  // Onder de bestaande exclusieve lock ook een verloren antwoord veilig opvangen.
+  $uploadKey=$b['uploadKey']??'';
+  if($uploadKey!==''){
+   if(!is_string($uploadKey)||!preg_match('/^[a-f0-9]{32}$/D',$uploadKey))fail('Ongeldige uploadcode.');
+   foreach($s['photos'] as $pid=>$photo){
+    if($photo['album']===$album&&($photo['uploadKey']??null)===$uploadKey)out(['ok'=>true,'id'=>$pid]);
+   }
+  }
   $f=$_FILES['file']??null;if(!$f||$f['error']||$f['size']>1800000)fail('Foto te groot of niet ontvangen.');
   if(count($s['photos'])>=500)fail('Maximaal 500 foto’s.');
   $info=@getimagesize($f['tmp_name']);
   if(!$info||$info[2]!==IMAGETYPE_JPEG||max($info[0],$info[1])>2200)fail('Ongeldige foto.');
   $id=shortid();if(!move_uploaded_file($f['tmp_name'],DIR.$id.'.jpg'))fail('Upload mislukt.');
-  $s['photos'][$id]=['album'=>$album,'name'=>label($b['name'],250)];break;
+  $s['photos'][$id]=['album'=>$album,'name'=>label($b['name'],250),'uploadKey'=>$uploadKey];break;
  case 'rule':
   $id=$b['id']?:shortid();$album=$b['album'];$photo=$b['photo']??'';
   if(!validid($id)||!isset($s['albums'][$album])||($photo&&($s['photos'][$photo]['album']??'')!==$album))fail('Kies een album en foto.');

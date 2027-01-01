@@ -17,9 +17,17 @@ let s,page=location.hash==='#owntracks'?8:location.hash==='#tablet'?6:0,album=''
 function toast(t,err=false){const el=$('#toast');el.textContent=t;el.className=err?'err':'';el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,err?7000:3300)}
 async function api(action,data){
  const upload=data instanceof FormData
- const r=await fetch('/api.php?do='+action,{method:data?'POST':'GET',headers:data?{'X-Klok':'1',...(!upload&&{'Content-Type':'application/json'})}:{},body:upload?data:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(24000)})
+ const r=await fetch('/api.php?do='+action,{method:data?'POST':'GET',headers:data?{'X-Klok':'1',...(!upload&&{'Content-Type':'application/json'})}:{},body:upload?data:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(upload?120000:24000)})
+ if(upload&&[408,429,500,502,503,504].includes(r.status)){
+  const err=Error('Server tijdelijk niet bereikbaar.')
+  err.retry=true
+  throw err
+ }
  if(r.status===401&&action!=='login')login()
- const v=await r.json().catch(()=>({error:'De server gaf geen geldig antwoord.'}))
+ const v=await r.json().catch(err=>{
+  if(upload&&r.ok)throw Object.assign(Error('Geen bevestiging ontvangen.'),{retry:true})
+  return {error:'De server gaf geen geldig antwoord.'}
+ })
  if(!r.ok||v.error)throw Error(v.error||'Actie mislukt.')
  return v
 }
@@ -184,6 +192,19 @@ function planning(body){
  $('#rule button').disabled=!items.length;rp.onchange()}
  $('#ra').onchange()
 }
+async function uploadPhoto(data,progress){
+ const bytes=crypto.getRandomValues(new Uint8Array(16))
+ data.set('uploadKey',Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join(''))
+ for(let attempt=1;attempt<=3;attempt++){
+  progress(attempt)
+  try{return await api('upload',data)}
+  catch(err){
+   if(!err.retry&&!['TypeError','TimeoutError','AbortError','NetworkError'].includes(err.name))throw err
+   if(attempt===3)throw Error('Na 3 pogingen geen bevestiging. Controleer het album en je verbinding.')
+   await new Promise(resolve=>setTimeout(resolve,attempt*2000))
+  }
+ }
+}
 async function resize(file){
  const img=new Image(),url=URL.createObjectURL(file)
  try{
@@ -218,11 +239,17 @@ root.onsubmit=e=>{
     $('#progress').textContent=`Foto ${j+1} van ${files.length} wordt verwerkt…`
     try{
      const fd=new FormData();fd.set('album',album);fd.set('name',file.name.slice(0,60));fd.set('file',await resize(file),'foto.jpg')
-     await api('upload',fd)
+     await uploadPhoto(fd,attempt=>{
+      const progress=$('#progress')
+      if(progress)progress.textContent='Foto '+(j+1)+' van '+files.length+' uploaden · poging '+attempt+' van 3…'
+     })
     }catch(err){failed.push(file.name+' ('+err.message+')')}
    }
-   await refresh()
-   if(failed.length){$('#progress').className='notice';$('#progress').textContent='Niet toegevoegd: '+failed.join(', ')}
+   try{await refresh()}catch{
+    toast('Album niet vernieuwd. Controleer na herstel van de verbinding welke foto’s zijn opgeslagen.',true)
+    return
+   }
+   if(failed.length){$('#progress').className='notice';$('#progress').textContent='Niet bevestigd: '+failed.join(', ')}
    toast((files.length-failed.length)+' van '+files.length+' foto’s toegevoegd');return
   }
   if(id==='message'){
