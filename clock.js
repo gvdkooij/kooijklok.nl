@@ -1,6 +1,7 @@
 import {photo,events,eventLabel} from './display.js'
 const el=x=>document.querySelector(x)
 let s,agenda=[],synced=0,nextRead=0,shown='',lastOK=0,loading=false
+let zoomOut=false
 function render(){
  const d=new Date(),t=d.toTimeString().slice(0,5),n=s?.night
  const dark=n?.on&&(n.start>n.end?t>=n.start||t<n.end:t>=n.start&&t<n.end)
@@ -14,15 +15,17 @@ function render(){
  const id=s?photo(s,d):''
  if(shown!==id){
   shown=id
-  const p=el('#picture');p.hidden=true
+  const p=el('#picture'),slide=el('#slide');slide.hidden=true
   if(id){
    p.onload=()=>{
     if(shown!==id)return
     const portrait=p.naturalHeight>p.naturalWidth
-    p.style.objectFit=portrait?'contain':'cover'
-    p.hidden=false
+    p.classList.toggle('portrait',portrait)
+    p.classList.toggle('out',zoomOut)
+    zoomOut=!zoomOut
+    slide.hidden=false
    }
-   p.onerror=()=>{p.hidden=true;shown=''}
+   p.onerror=()=>{slide.hidden=true;shown=''}
    p.src='/api.php?do=photo&id='+id
   }else p.removeAttribute('src')
  }

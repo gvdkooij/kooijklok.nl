@@ -61,8 +61,19 @@ section{gap:2vh}
 body.dark{background:black}body.dark>*{visibility:hidden}
 section{position:relative}section div{max-width:100%}
 main{position:relative}
-#picture{position:fixed;inset:0;z-index:2;width:100%;height:100%;object-fit:cover;object-position:center;background:#050618;pointer-events:none}
-#picture:not([hidden]){animation:show 16s infinite}
+#slide{position:fixed;inset:0;z-index:2;overflow:hidden;background:#050618;pointer-events:none}
+#slide:not([hidden]){animation:show 16s infinite}
+#picture{display:block;width:100%;height:100%;object-fit:cover;--zoom:1.07;--pan:1.8%;--lift:-1%}
+#picture.portrait{object-fit:contain;--zoom:1.03;--pan:1.3%;--lift:0%}
+/* Keep the zoom still during the clock interval. Alternate direction on each return. */
+@media(prefers-reduced-motion:no-preference){
+ #slide:not([hidden]) #picture{animation:kenBurns 32s ease-in-out infinite}
+ #slide:not([hidden]) #picture.out{animation-delay:-16s}
+}
+@keyframes kenBurns{
+ 0%,80%,100%{transform:translate(0,0) scale(1)}
+ 30%,50%{transform:translate(var(--pan),var(--lift)) scale(var(--zoom))}
+}
 @keyframes show{0%,55%{opacity:1}60%,95%{opacity:0}100%{opacity:1}}
 
 #arrival:not([hidden]){position:fixed;inset:auto 0 0;z-index:5;display:flex;align-items:center;justify-content:center;gap:3vw;padding:1.6vh 2vw;background:#073f62;color:white;font-size:min(5.5vw,9vh);font-variant-numeric:tabular-nums}
@@ -95,7 +106,7 @@ main{position:relative}
 </svg>
 <section><div id="day"></div><div id="period"></div><div id="date"></div></section>
 <div id="weather" hidden><span id="forecast"></span><span id="symbol" aria-hidden="true"></span></div>
-<img id="picture" alt="" hidden>
+<div id="slide" hidden><img id="picture" alt=""></div>
 </main>
 <aside id="arrival" hidden><div id="tripMap" hidden></div><span id="arrivalTitle"></span><strong id="arrivalValue"></strong><small id="soundHint" hidden>Geluid niet beschikbaar</small></aside>
 <audio id="arrivalSound" preload="none"></audio>
@@ -196,5 +207,5 @@ window.addEventListener('online',weather)
 
 
 </script>
-<script type="module" src="/clock.js?v=portrait2"></script>
+<script type="module" src="/clock.js?v=motion1"></script>
 </html>
