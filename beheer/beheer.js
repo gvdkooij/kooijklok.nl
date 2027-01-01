@@ -59,13 +59,18 @@ function render(i=page){
  if(!s)return login()
  $('#logout').hidden=false
  if(s.uploadOnly){
-  if(!s.albums[album])album=''
-  root.innerHTML=`<h1>Foto’s toevoegen</h1><p class="lead">Kies een bestaand album en selecteer je foto’s.</p>
+  if(!s.albums[album])album=list(s.albums)[0]?.[0]||''
+  const pics=list(s.photos).filter(([,p])=>p.album===album)
+  root.innerHTML=`<h1>Foto’s beheren</h1><p class="lead">Bekijk, voeg toe of verwijder foto’s in een bestaand album.</p>
    <div class="panel stack">${count(s.albums)?`<form id="upload" class="stack">
-   <label>Album<select id="choose" required><option value="">Kies een album</option>${albumOpts(album)}</select></label>
+   <label>Album<select id="choose" required>${albumOpts(album)}</select></label>
    <label>Foto’s selecteren<input type="file" id="files" accept="image/*" multiple required></label>
    <div id="progress" role="status"></div><button>Foto’s uploaden</button></form>`:'Er zijn nog geen albums. Vraag de beheerder een album te maken.'}</div>`
-  if($('#choose'))$('#choose').onchange=e=>{album=e.target.value}
+  if(album){
+   $('#choose').onchange=e=>{album=e.target.value;render()}
+   root.insertAdjacentHTML('beforeend',`<section class="panel stack"><h2>${esc(s.albums[album])} · ${pics.length}</h2>
+   <div class="gallery">${pics.map(([id,p])=>`<div><a href="/api.php?do=photo&id=${id}" target="_blank" rel="noopener" title="Foto vergroten"><img src="/api.php?do=photo&id=${id}" alt="${esc(p.name)}" loading="lazy"></a><small>${esc(p.name)}</small><button type="button" class="danger" data-remove-photo="${id}">Verwijderen</button></div>`).join('')||'<p>Dit album is nog leeg.</p>'}</div></section>`)
+  }
   return
  }
  root.innerHTML=`<nav>${names.map((n,j)=>btn(icon(j)+n,j,i===j?'active':'')).join('')}</nav><h1>${headings[i]}</h1><p class="lead">${descriptions[i]}</p><div id="body"></div>`
@@ -199,7 +204,7 @@ function render(i=page){
  }
  if(i===6)stop=tablet(body,s,api,toast,monitor)
  if(i===7)body.innerHTML=`<div class="panel stack"><h2>Fotoaccount</h2>
- <p>Alleen foto’s toevoegen aan bestaande albums. Bestaande foto’s en instellingen zijn afgeschermd.</p>
+ <p>Foto’s bekijken, toevoegen en verwijderen in alle bestaande albums. Geen toegang tot andere beheerfuncties.</p>
  <div id="uploadAccess"></div></div>`+`<form id="password" class="panel stack">${field('user','Gebruikersnaam','text',s.user,'required autocomplete="username"')}${field('old','Huidig wachtwoord','password','','required autocomplete="current-password"')}${field('pass','Nieuw wachtwoord','password','','required minlength="14" maxlength="72" autocomplete="new-password"')}${field('repeat','Herhaal nieuw wachtwoord','password','','required autocomplete="new-password"')}<small>Gebruik minimaal 14 tekens. Andere beheersessies worden afgemeld.</small><div><button>Inloggegevens wijzigen</button></div></form>`
  if(i===7)uploadAccess()
 }
@@ -371,6 +376,16 @@ document.onclick=e=>{
  const b=e.target.closest('button')
  if(!b||busy)return
  const d=b.dataset
+ if(d.removePhoto&&s.uploadOnly){
+  const id=d.removePhoto,photo=s.photos[id]
+  if(!photo||photo.album!==album)return
+  if(!confirm('“'+photo.name+'” definitief verwijderen uit “'+s.albums[album]+'”? Ook fotomomenten voor alleen deze foto vervallen.'))return
+  return run(async()=>{
+   await api('remove-photo',{id,album:photo.album})
+   await refresh()
+   toast('Foto verwijderd')
+  })
+ }
  if(d.access){
   if(d.access!=='create'&&!confirm('Dit meldt alle gebruikers van het fotoaccount af. Doorgaan?'))return
   return run(async()=>{

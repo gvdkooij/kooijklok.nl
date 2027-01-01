@@ -140,14 +140,35 @@ if($action==='login'){
  if(!password_verify($pass,$a['hash'])||$user!==$a['user'])fail('Onjuiste gebruikersnaam of wachtwoord.',401);
  login();
 }
+function servePhoto(array $s,$lock):never{
+ $id=$_GET['id']??'';
+ if(!validid($id)||!isset($s['photos'][$id]))fail('Foto ontbreekt.',404);
+ $file=DIR.$id.'.jpg';$fp=fopen($file,'rb');flock($lock,LOCK_UN);
+ header('Content-Type: image/jpeg');fpassthru($fp);exit;
+}
 if(($a['uploader']['sessions'][$session]??0)>$now){
- if($action==='state')out(['uploadOnly'=>true,'albums'=>$s['albums']]);
+ if($action==='state'){
+  $photos=array_map(fn($p)=>['name'=>$p['name'],'album'=>$p['album']],$s['photos']);
+  out(['uploadOnly'=>true,'albums'=>$s['albums'],'photos'=>$photos]);
+ }
+ if($action==='photo')servePhoto($s,$lock);
+ if($action==='remove-photo'){
+  $id=$b['id']??null;
+  if(!validid($id)||!isset($s['photos'][$id])||$s['photos'][$id]['album']!==($b['album']??null))fail('Foto niet gevonden. Vernieuw het album.',404);
+  unset($s['photos'][$id]);
+  foreach($s['rules'] as $rid=>$rule){
+   if(($rule['photo']??'')===$id)unset($s['rules'][$rid]);
+  }
+  savej('state.json',$s);
+  if(is_file(DIR.$id.'.jpg')&&!@unlink(DIR.$id.'.jpg'))error_log('Kooijklok: verwijderd fotobestand kon niet worden opgeruimd.');
+  out(['ok'=>true]);
+ }
  if($action==='upload')storePhoto($b,$s);
  if($action==='logout'){
   unset($a['uploader']['sessions'][$session]);
   savej('account.json',$a);cookieK('beheer','',1);out(['ok'=>true]);
  }
- fail('Dit account mag alleen foto’s toevoegen.',403);
+ fail('Dit account mag alleen foto’s beheren.',403);
 }
 if($action==='uploader'){
  if(!$admin)fail('Alleen voor beheer.',403);
@@ -251,12 +272,7 @@ if($action==='arrival'||$action==='arrival-sound'){
  if(!in_array($alert['mode'],['arrival','departure'],true))fail('Geen actuele aankomst.',404);
  sendArrivalSound($alert['mode']==='departure');
 }
-if($action==='photo'){
- $id=$_GET['id']??'';
- if(!validid($id)||!isset($s['photos'][$id]))fail('Foto ontbreekt.',404);
- $file=DIR.$id.'.jpg';$fp=fopen($file,'rb');flock($lock,LOCK_UN);
- header('Content-Type: image/jpeg');fpassthru($fp);exit;
-}
+if($action==='photo')servePhoto($s,$lock);
 if($action==='calendar'){
  if($post&&!$admin)fail('Alleen voor beheer.',403);
  if($post)rate('calendar-refresh',30);
