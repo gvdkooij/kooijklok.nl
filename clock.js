@@ -18,8 +18,7 @@ function render(){
   if(id){
    p.onload=()=>{
     if(shown!==id)return
-    // Allow for rounding when the uploader resizes the photo to 1600 px.
-    const portrait=Math.abs(p.naturalWidth/p.naturalHeight-9/16)<0.005
+    const portrait=p.naturalHeight>p.naturalWidth
     p.style.objectFit=portrait?'contain':'cover'
     p.hidden=false
    }
