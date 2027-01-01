@@ -204,11 +204,53 @@ function render(i=page){
  if(i===7)uploadAccess()
 }
 
+// Reken in kalenderdagen. Een nachtelijk tijdvak hoort bij de gekozen startdag.
+function overlapWarning(rule,id,state,now=new Date()){
+ const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now)
+ const clock=Object.fromEntries(parts.map(p=>[p.type,p.value]))
+ const day=date=>Date.parse(date+'T00:00:00Z')/86400000
+ const today=day([clock.year,clock.month,clock.day].join('-'))
+ const time=clock.hour+':'+clock.minute
+ function spans(r){
+  if(!r.start||!r.end||!r.days?.length)return []
+  const from=r.from?day(r.from):-Infinity,to=r.to?day(r.to):Infinity
+  const ranges=r.start===r.end?[[0,'00:00','24:00']]:r.start<r.end?[[0,r.start,r.end]]:[[0,r.start,'24:00'],[1,'00:00',r.end]]
+  return ranges.map(([offset,start,end])=>({start,end,from:from+offset,to:to+offset,days:r.days.map(d=>(Number(d)+offset)%7)}))
+ }
+ const mine=spans(rule),matches=new Map()
+ for(const [key,other] of Object.entries(state.rules)){
+  if(key===id||other.album===rule.album)continue
+  for(const a of mine)for(const b of spans(other)){
+   const start=a.start>b.start?a.start:b.start,end=a.end<b.end?a.end:b.end
+   if(start>=end)continue
+   const first=Math.max(today+(end<=time?1:0),a.from,b.from)
+   const last=Math.min(first+6,a.to,b.to)
+   for(let d=first;d<=last;d++){
+    const weekday=(d+4)%7
+    if(!a.days.includes(weekday)||!b.days.includes(weekday))continue
+    const prev=matches.get(other.album)
+    if(!prev||d<prev.d||(d===prev.d&&start<prev.start))matches.set(other.album,{d,start,end})
+    break
+   }
+  }
+ }
+ if(!matches.size)return ''
+ const lines=Array.from(matches,([album,{d,start,end}])=>{
+  const date=d===today?'vandaag':new Date(d*86400000).toLocaleDateString('nl-NL',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',year:'numeric'})
+  return '‘'+state.albums[album]+'’ · '+date+' van '+start+' tot '+end
+ })
+ return 'Let op, er staat al een ander album ingepland. Eerste overlap per album: '+lines.join(' · ')+'. Tijdens de overlap wisselen de foto’s van deze albums elkaar af.'
+}
+
+function overlapNote(rule,id){
+ const warning=overlapWarning(rule,id,s)
+ return warning?'<p class="notice">'+esc(warning)+'</p>':''
+}
 function planning(body){
  if(!count(s.photos)){body.innerHTML='<div class="panel stack"><p>Maak een album en voeg eerst foto’s toe.</p>'+btn('Naar albums',3)+'</div>';return}
  const r=s.rules[edit]||{days:['1','2','3','4','5','6','7'],start:'09:00',end:'18:00',album:album||Object.values(s.photos)[0].album}
- body.innerHTML=`<div class="grid"><form class="panel stack" id="rule"><h2>${edit?'Moment wijzigen':'Nieuw fotomoment'}</h2><label>Album<select name="album" id="ra">${albumOpts(r.album)}</select></label><label>Foto<select name="photo" id="rp"></select></label><img hidden id="preview" alt="Gekozen foto" width="140"><div class="days">${weekdays.map((day,j)=>`<label>${day}<input name="days" type="checkbox" value="${j+1}" ${r.days.includes(String(j+1))?'checked':''}></label>`).join('')}</div><div class="fields">${field('start','Vanaf','time',r.start,'required')}${field('end','Tot','time',r.end,'required')}</div><small>Gelijke tijden betekenen de hele dag. Bij een eindtijd na middernacht telt de startdag.</small><div class="fields">${field('from','Startdatum','date',r.from)}${field('to','Einddatum','date',r.to)}</div><small>Laat de datums leeg voor wekelijkse herhaling. Kies twee keer dezelfde datum voor één dag.</small><button>Moment opslaan</button>${edit?btn('Annuleren',4):''}</form>
- <div class="stack"><div class="panel stack"><h2>Geplande momenten</h2>${list(s.rules).map(([id,x])=>`<div class="stack line"><h3>${esc(s.albums[x.album])} · ${esc(s.photos[x.photo]?.name||'Hele album')}</h3><p>${x.days.length===7?'Dagelijks':x.days.map(day=>weekdays[day-1]).join(', ')} · ${x.start===x.end?'Hele dag':x.start+' – '+x.end}<br>${x.from?'Vanaf '+x.from:''} ${x.to?'t/m '+x.to:''}</p><div class="row"><button class="soft" data-edit="${id}">Wijzigen</button>${del(id)}</div></div>`).join('')||'<p>Nog geen fotomomenten.</p>'}</div><form class="panel stack" id="seconds"><h2>Diavoorstelling</h2><p>Foto’s vullen het hele scherm en wisselen af met de klok en datum. De randen van een foto kunnen daarbij wegvallen. Overlappende momenten worden gecombineerd.</p>${field('seconds','Volgende foto na (seconden)','number',s.seconds,'min="5" max="3600" required')}<button>Tempo opslaan</button></form></div></div>`
+ body.innerHTML=`<div class="grid"><form class="panel stack" id="rule"><h2>${edit?'Moment wijzigen':'Nieuw fotomoment'}</h2><label>Album<select name="album" id="ra">${albumOpts(r.album)}</select></label><label>Foto<select name="photo" id="rp"></select></label><img hidden id="preview" alt="Gekozen foto" width="140"><div class="days">${weekdays.map((day,j)=>`<label>${day}<input name="days" type="checkbox" value="${j+1}" ${r.days.includes(String(j+1))?'checked':''}></label>`).join('')}</div><div class="fields">${field('start','Vanaf','time',r.start,'required')}${field('end','Tot','time',r.end,'required')}</div><small>Gelijke tijden betekenen de hele dag. Bij een eindtijd na middernacht telt de startdag.</small><div class="fields">${field('from','Startdatum','date',r.from)}${field('to','Einddatum','date',r.to)}</div><small>Laat de datums leeg voor wekelijkse herhaling. Kies twee keer dezelfde datum voor één dag.</small><div id="overlap" class="notice" role="status" hidden></div><button>Moment opslaan</button>${edit?btn('Annuleren',4):''}</form>
+ <div class="stack"><div class="panel stack"><h2>Geplande momenten</h2>${list(s.rules).map(([id,x])=>`<div class="stack line"><h3>${esc(s.albums[x.album])} · ${esc(s.photos[x.photo]?.name||'Hele album')}</h3><p>${x.days.length===7?'Dagelijks':x.days.map(day=>weekdays[day-1]).join(', ')} · ${x.start===x.end?'Hele dag':x.start+' – '+x.end}<br>${x.from?'Vanaf '+x.from:''} ${x.to?'t/m '+x.to:''}</p>${overlapNote(x,id)}<div class="row"><button class="soft" data-edit="${id}">Wijzigen</button>${del(id)}</div></div>`).join('')||'<p>Nog geen fotomomenten.</p>'}</div><form class="panel stack" id="seconds"><h2>Diavoorstelling</h2><p>Foto’s vullen het hele scherm en wisselen af met de klok en datum. De randen van een foto kunnen daarbij wegvallen. Overlappende momenten worden gecombineerd.</p>${field('seconds','Volgende foto na (seconden)','number',s.seconds,'min="5" max="3600" required')}<button>Tempo opslaan</button></form></div></div>`
  const rp=$('#rp'),preview=$('#preview')
  rp.onchange=()=>{preview.hidden=!rp.value;if(rp.value)preview.src='/api.php?do=photo&id='+rp.value}
  $('#ra').onchange=()=>{
@@ -216,6 +258,14 @@ function planning(body){
  rp.innerHTML='<option value="">Hele album ('+items.length+')</option>'+items.map(([id,p],i)=>`<option value="${id}" ${r.photo===id?'selected':''}>${i+1}. ${esc(p.name)}</option>`).join('')
  $('#rule button').disabled=!items.length;rp.onchange()}
  $('#ra').onchange()
+ const form=$('#rule'),warning=$('#overlap')
+ form.oninput=form.onchange=()=>{
+  const data=new FormData(form)
+  const rule={...Object.fromEntries(data),days:data.getAll('days')}
+  warning.textContent=overlapWarning(rule,edit,s)
+  warning.hidden=!warning.textContent
+ }
+ form.onchange()
 }
 async function uploadPhoto(data,progress){
  const bytes=crypto.getRandomValues(new Uint8Array(16))
@@ -284,7 +334,16 @@ root.onsubmit=e=>{
    if(b.duration==='keep')b.previousUntil=String(s.messageUntil)
    if(b.duration==='custom')b.duration=String(Number($('#amount').value)*Number($('#unit').value))
   }
-  if(id==='rule'){b.id=edit;b.days=f.getAll('days')}
+  if(id==='rule'){
+   b.id=edit;b.days=f.getAll('days')
+   const latest=await api('state')
+   if(latest.uploadOnly)return refresh()
+   if(!form.isConnected)return
+   const warning=overlapWarning(b,edit,latest)
+   $('#overlap').textContent=warning
+   $('#overlap').hidden=!warning
+   if(warning&&!confirm(warning+'\n\nWil je dit fotomoment toch opslaan?'))return
+  }
   if(id==='password'&&b.pass!==b.repeat)throw Error('De wachtwoorden verschillen.')
   const r=await api(id,b)
   if(id==='rule')edit=''
