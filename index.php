@@ -2,7 +2,7 @@
 declare(strict_types=1);
 header('Cache-Control: private, no-store, max-age=0');
 header('Vary: Cookie');
-header('X-Kooijklok-Display: weather-1');
+header('X-Kooijklok-Display: motion-2');
 header('X-Robots-Tag: noindex, nofollow');
 header("Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'");
 header('Referrer-Policy: no-referrer');
@@ -63,8 +63,8 @@ section{position:relative}section div{max-width:100%}
 main{position:relative}
 #slide{position:fixed;inset:0;z-index:2;overflow:hidden;background:#050618;pointer-events:none}
 #slide:not([hidden]){animation:show 16s infinite}
-#picture{display:block;width:100%;height:100%;object-fit:cover;--zoom:1.07;--pan:1.8%;--lift:-1%}
-#picture.portrait{object-fit:contain;--zoom:1.03;--pan:1.3%;--lift:0%}
+#picture{display:block;width:100%;height:100%;object-fit:cover;--zoom:1.10;--pan:3%;--lift:-1.7%}
+#picture.portrait{object-fit:contain;--zoom:1.05;--pan:2.1%;--lift:0%}
 /* Keep the zoom still during the clock interval. Alternate direction on each return. */
 @media(prefers-reduced-motion:no-preference){
  #slide:not([hidden]) #picture{animation:kenBurns 32s ease-in-out infinite}
