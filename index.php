@@ -2,7 +2,7 @@
 declare(strict_types=1);
 header('Cache-Control: private, no-store, max-age=0');
 header('Vary: Cookie');
-header('X-Kooijklok-Display: dial-1');
+header('X-Kooijklok-Display: weather-1');
 header('X-Robots-Tag: noindex, nofollow');
 header("Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'");
 header('Referrer-Policy: no-referrer');
@@ -15,6 +15,20 @@ if (is_string($cookie) && preg_match('/^[0-9a-f]{64}$/D', $cookie) && is_file($a
 }
 if (!$valid) {
     http_response_code(403);
+    exit;
+}
+if (isset($_GET['weather'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    $tablet = json_decode((string)@file_get_contents(__DIR__.'/klok-prive/tablet.json'), true);
+    $info = $tablet['stats']['info'] ?? [];
+    $fix = $info['fix'] ?? [];
+    if (!in_array($info['access'] ?? '', ['fine','coarse'], true)
+        || !is_numeric($fix['lat'] ?? null) || !is_numeric($fix['lon'] ?? null)
+        || abs($fix['lat']) > 90 || abs($fix['lon']) > 180) {
+        echo 'null';
+        exit;
+    }
+    echo json_encode([round((float)$fix['lat'], 2), round((float)$fix['lon'], 2)]);
     exit;
 }
 header('Content-Type: text/html; charset=utf-8');
@@ -31,9 +45,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:59% 41%;grid-templat
 svg{width:100%;height:100%;fill:currentColor;font-size:14px}
 path{stroke:currentColor;stroke-linecap:round}
 section{display:grid;grid-template-columns:100%;justify-items:center;gap:min(5vh,3vw);padding-bottom:5vh}
-
-
-header:not([hidden])+main section{gap:2vh}
+#weather{position:absolute;bottom:2vh;right:3vw;font:600 min(2.45vw,4vh) Arial,sans-serif;white-space:nowrap}
+#symbol{font-size:1.55em;vertical-align:middle;margin-left:.45em}
+header:not([hidden])+main section{gap:2vh}#weather{font-size:4vw}
 header:not([hidden])+main section div{max-height:14vh;font-size:min(7vw,12vh)}
 #day{font-size:min(8vw,14vh)}
 #period{font-size:min(6.6vw,13vh)}
@@ -80,7 +94,7 @@ main{position:relative}
 <circle r="3.3"/>
 </svg>
 <section><div id="day"></div><div id="period"></div><div id="date"></div></section>
-
+<div id="weather" hidden><span id="forecast"></span><span id="symbol" aria-hidden="true"></span></div>
 <img id="picture" alt="" hidden>
 </main>
 <aside id="arrival" hidden><div id="tripMap" hidden></div><span id="arrivalTitle"></span><strong id="arrivalValue"></strong><small id="soundHint" hidden>Geluid niet beschikbaar</small></aside>
@@ -133,6 +147,54 @@ function tick(){
 tick()
 window.addEventListener('resize',fit)
 document.addEventListener('visibilitychange',tick)
+function conditions(code,day){
+  if(code===0)return day?['zonnig','☀︎']:['helder','☾']
+  if(code===1)return ['licht bewolkt',day?'⛅︎':'☁︎']
+  if(code===2)return ['half bewolkt',day?'⛅︎':'☁︎']
+  if(code===3)return ['bewolkt','☁︎']
+  if(code===45||code===48)return ['mist','≋']
+  if(code>=95)return ['onweer','ϟ']
+  if(code===56||code===57||code===66||code===67)return ['ijzel','❄︎']
+  if(code>=71&&code<=77||code===85||code===86)return ['sneeuw','❄︎']
+  if(code>=51&&code<=55)return ['motregen','☂︎']
+  return ['regen','☂︎']
+}
+async function weather(){
+  if(weather.busy)return
+  weather.busy=true
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),12000)
+  try{
+    const pos=await fetch('/?weather=1',{cache:'no-store',signal:controller.signal})
+    if(!pos.ok)throw Error()
+    const location=await pos.json()
+    if(!location){
+      $('#weather').hidden=true
+      weather.updated=0
+      return
+    }
+    const [lat,lon]=location
+    if(!Number.isFinite(lat)||!Number.isFinite(lon))throw Error()
+    if(weather.sent && Date.now()-weather.sent<900000)return
+    weather.sent=Date.now()
+    const response=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code,is_day',{signal:controller.signal,credentials:'omit'})
+    if(!response.ok)throw Error()
+    const {current}=await response.json()
+    if(!Number.isFinite(current.temperature_2m)||!Number.isInteger(current.weather_code))throw Error()
+    const [label,icon]=conditions(current.weather_code,current.is_day)
+    $('#forecast').textContent=Math.round(current.temperature_2m)+' °C  '+label
+    $('#symbol').textContent=icon
+    $('#weather').hidden=false
+    weather.updated=Date.now()
+  }catch{
+    if(!weather.updated||Date.now()-weather.updated>3600000)$('#weather').hidden=true
+  }finally{weather.busy=false;clearTimeout(timer)}
+}
+weather()
+setInterval(()=>{if(!weather.sent||Date.now()-weather.sent>=900000)weather()},60000)
+window.addEventListener('online',weather)
+
+
 </script>
 <script type="module" src="/clock.js?v=private3"></script>
 </html>
