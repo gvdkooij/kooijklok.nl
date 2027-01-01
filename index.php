@@ -2,6 +2,7 @@
 declare(strict_types=1);
 header('Cache-Control: private, no-store, max-age=0');
 header('Vary: Cookie');
+header('X-Kooijklok-Display: dial-1');
 header('X-Robots-Tag: noindex, nofollow');
 header("Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'");
 header('Referrer-Policy: no-referrer');
@@ -24,15 +25,19 @@ header('Content-Type: text/html; charset=utf-8');
 <title>Kooijklok</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;height:100vh;height:100dvh;background:#050618;color:#f6fbff;font:600 6vw/1.16 "Trebuchet MS",system-ui,sans-serif;display:flex;flex-direction:column;text-align:center}
+body{margin:0;height:100vh;height:100dvh;background:#030307;color:#c5ddff;font:bold 6vw/1.12 Arial,sans-serif;display:flex;flex-direction:column;text-align:center}
 header{background:#d83b35;color:#fff;padding:2vh 3vw;font-size:min(4.6vw,9vh);font-weight:500;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
-main{flex:1;min-height:0;display:grid;grid-template-columns:42% 58%;grid-template-rows:100%;align-items:center;padding:0 2vw}
-svg{width:100%;height:100%;fill:currentColor;font-size:17px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:59% 41%;grid-template-rows:100%;align-items:center;padding:1vh 1vw}
+svg{width:100%;height:100%;fill:currentColor;font-size:14px}
 path{stroke:currentColor;stroke-linecap:round}
-section{display:grid;justify-items:center;gap:4vh}
-#day{font-size:min(8vw,16vh)}
+section{display:grid;grid-template-columns:100%;justify-items:center;gap:min(5vh,3vw);padding-bottom:5vh}
+
+
+header:not([hidden])+main section{gap:2vh}
+header:not([hidden])+main section div{max-height:14vh;font-size:min(7vw,12vh)}
+#day{font-size:min(8vw,14vh)}
 #period{font-size:min(6.6vw,13vh)}
-#date{font-size:min(5.8vw,12vh)}
+#date{font-size:min(5vw,10vh)}
 section div{white-space:nowrap}
 @media(max-aspect-ratio:1/1){
 main{grid-template-columns:100%;grid-template-rows:54% 46%;padding:2vh 3vw}
@@ -66,12 +71,16 @@ main{position:relative}
 <header hidden aria-live="polite"></header>
 <main>
 <svg viewBox="-110 -110 220 220" role="img">
+<g id="ticks"></g>
+<text text-anchor="middle" y="-32" font-size="6">Kooijklok</text>
 <g text-anchor="middle" id="numbers"></g>
-<path id="hour" d="M0 0V-50" stroke-width="5"/>
-<path id="minute" d="M0 0V-73" stroke-width="4"/>
+<path id="hour" d="M0 0V-64" stroke-width="3.7"/>
+<path id="minute" d="M0 0V-90" stroke-width="2.6"/>
+<path id="second" d="M0 0V-97" stroke-width="1"/>
 <circle r="3.3"/>
 </svg>
 <section><div id="day"></div><div id="period"></div><div id="date"></div></section>
+
 <img id="picture" alt="" hidden>
 </main>
 <aside id="arrival" hidden><div id="tripMap" hidden></div><span id="arrivalTitle"></span><strong id="arrivalValue"></strong><small id="soundHint" hidden>Geluid niet beschikbaar</small></aside>
@@ -80,11 +89,18 @@ main{position:relative}
 
 <script>
 const $=s=>document.querySelector(s)
+for(let i=0;i<60;i++){
+  const mark=document.createElementNS('http://www.w3.org/2000/svg','path')
+  mark.setAttribute('d',i%5?'M0 -107V-104':'M0 -107V-103')
+  mark.setAttribute('stroke-width',i%5?'1.2':'3.3')
+  mark.setAttribute('transform','rotate('+i*6+')')
+  $('#ticks').append(mark)
+}
 for(let i=1;i<=12;i++){
   const angle=i*Math.PI/6
   const n=document.createElementNS('http://www.w3.org/2000/svg','text')
-  n.setAttribute('x',93*Math.sin(angle))
-  n.setAttribute('y',6-93*Math.cos(angle))
+  n.setAttribute('x',90*Math.sin(angle))
+  n.setAttribute('y',5-90*Math.cos(angle))
   n.textContent=i
   $('#numbers').append(n)
 }
@@ -98,17 +114,24 @@ function fit(){
 function tick(){
   const now=new Date(), h=now.getHours(), m=now.getMinutes()
   $('#hour').setAttribute('transform','rotate('+(30*(h%12)+m/2)+')')
-  $('#minute').setAttribute('transform','rotate('+6*m+')')
+  const seconds=now.getSeconds()
+  $('#second').setAttribute('transform','rotate('+seconds*6+')')
+  $('#minute').setAttribute('transform','rotate('+(6*m+seconds/10)+')')
+  clearTimeout(tick.timer)
+  tick.timer=setTimeout(tick,1000-Date.now()%1000+10)
+  const key=now.toDateString()+h+':'+m
+  if(tick.last===key)return
+  tick.last=key
   $('svg').setAttribute('aria-label',now.toTimeString().slice(0,5))
   const day=now.toLocaleDateString('nl-NL',{weekday:'long'})
-  $('#day').textContent=day[0].toUpperCase()+day.slice(1)
-  $('#period').textContent=['Nacht','Ochtend','Middag','Avond'][Math.floor(h/6)]
-  $('#date').textContent=now.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})
+  $('#day').textContent=day
+  $('#period').textContent=['nacht','ochtend','middag','avond'][Math.floor(h/6)]
+  $('#date').textContent=now.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})
   fit()
-  clearTimeout(tick.timer)
-  tick.timer=setTimeout(tick,60000-Date.now()%60000+20)
+
 }
 tick()
+window.addEventListener('resize',fit)
 document.addEventListener('visibilitychange',tick)
 </script>
 <script type="module" src="/clock.js?v=private3"></script>
