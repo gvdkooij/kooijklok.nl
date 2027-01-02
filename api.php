@@ -45,16 +45,6 @@ if(!is_array($b))$b=[];
 if(!is_dir(DIR)&&!@mkdir(DIR,0700)&&!is_dir(DIR))fail('Privémap ontbreekt.',503);
 $lock=fopen(DIR.'lock','c');
 if(!$lock||!flock($lock,LOCK_EX))fail('Opslag niet beschikbaar.',503);
-if($action==='birthday-import'){
- if(!hash_equals('e408c34a931ddec39d611daeb83d450bf3cdd17957f842c882738f2e067d31a6',digest(file_get_contents('php://input'))))fail('Ongeldig verzoek.',403);
- if(is_file(DIR.'birthdays.json'))fail('Bestaat al.',409);
- savej('birthdays.json',$b['days']);
- $days=getj('birthdays.json');
- $t=getj('tablet.json');
- $t['queue'][]=['op'=>'reload','value'=>0,'until'=>time()+3600];
- savej('tablet.json',$t);
- out(['verified'=>$days===$b['days'],'count'=>count(array_merge(...array_values($days)))]);
-}
 $a=getj('account.json');
 $now=time();
 require_once __DIR__.'/taxi-push.php';
