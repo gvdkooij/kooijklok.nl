@@ -286,6 +286,31 @@ if($action==='calendar'){
  if(!$ics)fail('Google Agenda is nu niet bereikbaar.',502);
  putfile($cache,$ics);clearstatcache(true,DIR.$cache);out(['ics'=>$ics,'synced'=>filemtime(DIR.$cache)]);
 }
+if($action==='birthday'){
+ if(!$admin||!$post)fail('Alleen voor beheer.',403);
+ $days=getj('birthdays.json');
+ if(($b['revision']??null)!==digest(json_encode($days)))fail('De lijst is gewijzigd. Vernieuw de pagina en probeer opnieuw.',409);
+ $op=$b['op']??'';
+ if(!in_array($op,['add','edit','remove'],true))fail('Onbekende actie.');
+ if($op!=='add'){
+  $old=$b['old']??null;
+  $index=$b['index']??null;
+  if(!is_string($old)||!is_string($index)||!preg_match('~^[0-9]+$~D',$index)||!isset($days[$old][$index]))fail('Verjaardag niet gevonden.');
+  array_splice($days[$old],(int)$index,1);
+  if(!$days[$old])unset($days[$old]);
+ }
+ if($op!=='remove'){
+  $name=label($b['name']??null,120);
+  if(!preg_match('/^[^[:cntrl:]]{1,40}$/uD',$name))fail('Gebruik maximaal 40 tekens voor de naam.');
+  $key=$b['date']??null;
+  if(!is_string($key)||!preg_match('/^(\d\d)-(\d\d)$/D',$key,$parts)||!checkdate((int)$parts[1],(int)$parts[2],2000))fail('Kies een geldige dag en maand.');
+  if(in_array($name,$days[$key]??[],true))fail('Deze naam staat al op deze datum.');
+  $days[$key][]=$name;
+ }
+ ksort($days);
+ savej('birthdays.json',$days);
+ out(['ok'=>true]);
+}
 if($action==='view'&&$device){
  $names=getj('birthdays.json')[date('m-d',$now)]??[];
  if($names)$s['birthday']=['names'=>$names,'until'=>strtotime('tomorrow',$now)];
@@ -296,7 +321,10 @@ if($action==='view'||$action==='state'){
  $s['agenda']=(bool)$s['agenda'];$s['paired']=isset($a['device']);$s['device']=$device;
  $s['agentSeen']=is_file(DIR.'agent-seen')?filemtime(DIR.'agent-seen'):0;
  if($action==='view'&&str_contains($_SERVER['HTTP_USER_AGENT']??'','KooijklokApp/'))$s['night']['on']=false;
- if($action==='state'){$s['user']=$a['user'];$s['uploader']=$a['uploader']['user']??null;}
+ if($action==='state'){
+  $s['birthdays']=getj('birthdays.json');
+  $s['birthdayRevision']=digest(json_encode($s['birthdays']));
+  $s['user']=$a['user'];$s['uploader']=$a['uploader']['user']??null;}
  out($s);
 }
 $sender=!$admin&&$device&&in_array($action,['signal','signals'],true);
