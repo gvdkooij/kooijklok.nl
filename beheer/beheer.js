@@ -13,7 +13,7 @@ const btn=(txt,page,cl='soft')=>`<button type="button" class="${cl}" data-page="
 const field=(name,title,type='text',value='',opts='')=>`<label>${title}<input type="${type}" name="${name}" value="${esc(value)}" ${opts}></label>`
 const del=(id,label='Verwijderen')=>`<button class="danger" type="button" data-delete="${id}">${label}</button>`
 const albumOpts=id=>list(s.albums).map(([k,v])=>`<option value="${k}" ${k===id?'selected':''}>${esc(v)}</option>`).join('')
-let s,page=location.hash==='#owntracks'?8:location.hash==='#tablet'?6:0,album='',edit='',busy=false,stop=()=>{},timer
+let s,page=location.hash==='#verjaardagen'?9:location.hash==='#owntracks'?8:location.hash==='#tablet'?6:0,album='',edit='',busy=false,stop=()=>{},timer
 function toast(t,err=false){const el=$('#toast');el.textContent=t;el.className=err?'err':'';el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,err?7000:3300)}
 async function api(action,data){
  const upload=data instanceof FormData
@@ -41,6 +41,10 @@ names.push('OwnTracks')
 headings.push('OwnTracks')
 descriptions.push('Controleer de verbinding, de laatste melding en de afstand tot je bestemming.')
 paths.push('M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10')
+names.push('Verjaardagen')
+headings.push('Verjaardagen')
+descriptions.push('Ieder jaar verschijnen de jarigen op hun verjaardag samen in de bovenbalk.')
+paths.push('M3 21V12H21V21ZM3 16Q6 19 9 16Q12 19 15 16Q18 19 21 16M7 12V8M12 12V8M17 12V8M7 5V4M12 5V3M17 5V4')
 const weekdays=['Ma','Di','Wo','Do','Vr','Za','Zo']
 function uploadAccess(result){
  const box=$('#uploadAccess')
@@ -53,6 +57,47 @@ function uploadAccess(result){
   input.readOnly=true;input.value=result.password;input.onclick=()=>input.select()
   label.append(input);box.prepend(label)
  }
+}
+function birthdays(body){
+ const months='januari februari maart april mei juni juli augustus september oktober november december'.split(' ')
+ const pad=n=>String(n).padStart(2,'0')
+ const rows=list(s.birthdays).sort(([a],[b])=>a.localeCompare(b)).flatMap(([date,names])=>names.map((name,index)=>({date,name,index})))
+ const when=date=>Number(date.slice(3))+' '+months[Number(date.slice(0,2))-1]
+ body.innerHTML=`<div class="grid"><section id="editor"></section><section class="panel stack"><h2>Alle verjaardagen (${rows.length})</h2>${rows.map(({date,name},i)=>`<div class="row wide line"><div><small>${when(date)}</small><h3>${esc(name)}</h3></div><button class="soft" data-bday="${i}">Wijzigen</button></div>`).join('')||'<p>Er zijn nog geen verjaardagen.</p>'}</section></div>`
+ function editor(row){
+  const [month,day]=(row?.date||'01-01').split('-')
+  $('#editor').innerHTML=`<form id="birthday" class="panel stack"><h2>${row?'Verjaardag wijzigen':'Verjaardag toevoegen'}</h2>
+  ${field('name','Naam op de klok','text',row?.name,'required maxlength="40" autocomplete="off"')}
+  <div class="fields"><label>Dag<input name="day" type="number" min="1" max="31" required value="${row?Number(day):''}"></label>
+  <label>Maand<select name="month" required>${months.map((m,i)=>`<option value="${pad(i+1)}" ${Number(month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label></div>
+  <div class="row"><button>${row?'Opslaan':'Toevoegen'}</button>${row?'<button type="button" class="soft" id="cancelBirthday">Annuleren</button>':''}</div>
+  ${row?'<button type="button" class="danger" id="removeBirthday">Verjaardag verwijderen</button>':''}
+  <small>Wijzigingen gelden alleen voor de Kooijklok. Het Google-document blijft ongewijzigd.</small></form>`
+  const form=$('#birthday')
+  const save=(op,data={})=>run(async()=>{
+   await api('birthday',{op,revision:s.birthdayRevision,old:row?.date,index:String(row?.index),...data})
+   await refresh()
+   toast(op==='remove'?'Verjaardag verwijderd':'Verjaardag opgeslagen')
+  })
+  form.onsubmit=e=>{
+   e.preventDefault();e.stopPropagation()
+   const f=new FormData(form)
+   save(row?'edit':'add',{name:f.get('name').trim(),date:f.get('month')+'-'+pad(Number(f.get('day')))})
+  }
+  if(row){
+   $('#cancelBirthday').onclick=()=>editor()
+   $('#removeBirthday').onclick=()=>{
+    if(confirm('Verjaardag van '+row.name+' op '+when(row.date)+' verwijderen?'))save('remove')
+   }
+  }
+ }
+ editor()
+ body.querySelectorAll('[data-bday]').forEach(button=>button.onclick=()=>{
+  if(busy)return
+  editor(rows[button.dataset.bday])
+  $('#editor').scrollIntoView({block:'start'})
+  $('#birthday input').focus({preventScroll:true})
+ })
 }
 function render(i=page){
  stop();stop=()=>{};page=i
@@ -77,7 +122,7 @@ function render(i=page){
  const body=$('#body'),n=s.night,agent=Date.now()/1000-s.agentSeen<100
  if(i===0){
  const tile=(j,txt,go)=>`<button data-page="${j}" class="panel tile">${icon(j)}<h2>${names[j]}</h2><p>${esc(txt)}</p><b>${go} →</b></button>`
- body.innerHTML=`<div class="split"><div class="hero"><svg class="dial" viewBox="0 0 200 200" fill="none" stroke="currentColor"><circle cx="100" cy="100" r="95" stroke-width="1.5"/>${Array.from({length:60},(_,j)=>`<path d="M100 10V${j%5?15:23}" stroke-width="${j%5?1:3}" transform="rotate(${6*j} 100 100)"/>`).join('')}<path id="hour" d="M100 100V53" stroke-width="6" stroke-linecap="round"/><path id="min" d="M100 100V32" stroke-width="4" stroke-linecap="round"/></svg><div><div class="eyebrow">Tijd in Nederland</div><time></time><p id="today"></p></div><div class="row wide">${pill(s.paired,'Tablet gekoppeld','Geen tablet gekoppeld')}${btn('Tablet beheren',6)}</div></div><div class="panel stack"><div class="row wide"><h2>Nachtstand</h2>${pill(n.on,'Aan','Uit')}</div><div class="fields"><div><small>Scherm uit</small><h2>${n.start}</h2></div><div><small>Scherm aan</small><h2>${n.end}</h2></div></div><p class="line">${n.on?'De klok volgt dit rooster elke dag.':'Het scherm blijft ook ’s nachts aan.'}</p><div>${btn('Tijden aanpassen',1,'')}</div></div></div><div class="tiles">${tile(2,s.agenda?'Google Agenda is gekoppeld.':'Nog geen agenda gekoppeld.','Agenda beheren')}${tile(3,count(s.albums)+' albums · '+count(s.photos)+' foto’s','Foto’s toevoegen')}${tile(4,count(s.rules)?count(s.rules)+' geplande momenten':'Nog geen foto’s ingepland.','Planning openen')}</div>`
+ body.innerHTML=`<div class="split"><div class="hero"><svg class="dial" viewBox="0 0 200 200" fill="none" stroke="currentColor"><circle cx="100" cy="100" r="95" stroke-width="1.5"/>${Array.from({length:60},(_,j)=>`<path d="M100 10V${j%5?15:23}" stroke-width="${j%5?1:3}" transform="rotate(${6*j} 100 100)"/>`).join('')}<path id="hour" d="M100 100V53" stroke-width="6" stroke-linecap="round"/><path id="min" d="M100 100V32" stroke-width="4" stroke-linecap="round"/></svg><div><div class="eyebrow">Tijd in Nederland</div><time></time><p id="today"></p></div><div class="row wide">${pill(s.paired,'Tablet gekoppeld','Geen tablet gekoppeld')}${btn('Tablet beheren',6)}</div></div><div class="panel stack"><div class="row wide"><h2>Nachtstand</h2>${pill(n.on,'Aan','Uit')}</div><div class="fields"><div><small>Scherm uit</small><h2>${n.start}</h2></div><div><small>Scherm aan</small><h2>${n.end}</h2></div></div><p class="line">${n.on?'De klok volgt dit rooster elke dag.':'Het scherm blijft ook ’s nachts aan.'}</p><div>${btn('Tijden aanpassen',1,'')}</div></div></div><div class="tiles">${tile(2,s.agenda?'Google Agenda is gekoppeld.':'Nog geen agenda gekoppeld.','Agenda beheren')}${tile(9,Object.values(s.birthdays||{}).flat().length+' verjaardagen op de klok','Verjaardagen beheren')}${tile(3,count(s.albums)+' albums · '+count(s.photos)+' foto’s','Foto’s toevoegen')}${tile(4,count(s.rules)?count(s.rules)+' geplande momenten':'Nog geen foto’s ingepland.','Planning openen')}</div>`
  const tick=()=>{const d=new Date(),time=d.toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'}),[h,m]=time.split(':').map(Number)
  $('time').textContent=time;$('#today').textContent=d.toLocaleDateString('nl-NL',{timeZone:'Europe/Amsterdam',weekday:'long',day:'numeric',month:'long',year:'numeric'})
  $('#hour').setAttribute('transform','rotate('+(h*30+m/2)+' 100 100)');$('#min').setAttribute('transform','rotate('+m*6+' 100 100)')}
@@ -141,6 +186,7 @@ function render(i=page){
  body.innerHTML=`<div class="stack"><form id="album" class="panel stack"><h2>Nieuw album</h2>${field('name','Albumnaam','text','','required maxlength="45" placeholder="Bijvoorbeeld Familie"')}<div><button>+ Album maken</button></div></form>${album?`<div class="panel stack"><label>Album kiezen<select id="choose">${albumOpts(album)}</select></label><div class="row wide"><h2>${esc(s.albums[album])} · ${pics.length}</h2>${del(album,'Album verwijderen')}</div><form id="upload" class="stack"><label>Foto’s selecteren<input type="file" id="files" accept="image/*" multiple required></label><small>De foto’s worden op je apparaat verkleind. Lukt een HEIC-foto niet? Kies dan een JPEG-versie.</small><div id="progress" role="status"></div><div class="row"><button>Foto’s uploaden</button>${btn('Inplannen →',4)}</div></form><div class="gallery">${pics.map(([id,p])=>`<div><img src="/api.php?do=photo&id=${id}" loading="lazy" alt="${esc(p.name)}"><small>${esc(p.name)}</small>${del(id)}</div>`).join('')}</div></div>`:'<p>Maak eerst een album. Daarna kun je meerdere foto’s tegelijk kiezen.</p>'}</div>`
  if(album)$('#choose').onchange=e=>{album=e.target.value;render()}
  }
+ if(i===9)birthdays(body)
  if(i===8)stop=ownTracks(body)
  if(i===4)planning(body)
  if(i===5){
@@ -366,7 +412,7 @@ root.onsubmit=e=>{
   const r=await api(id,b)
   if(id==='rule')edit=''
   if(id==='album')album=r.id
-  if(id==='login')page=location.hash==='#owntracks'?8:location.hash==='#tablet'?6:0
+  if(id==='login')page=location.hash==='#verjaardagen'?9:location.hash==='#owntracks'?8:location.hash==='#tablet'?6:0
   await refresh()
   if(id==='rule')window.scrollTo(0,0)
   if(id!=='login')toast('Opgeslagen')
@@ -394,7 +440,7 @@ document.onclick=e=>{
    uploadAccess(result)
   })
  }
- if(d.page!=null){edit='';history.replaceState(null,'',d.page==='8'?'#owntracks':d.page==='6'?'#tablet':location.pathname);window.scrollTo(0,0)
+ if(d.page!=null){edit='';history.replaceState(null,'',d.page==='9'?'#verjaardagen':d.page==='8'?'#owntracks':d.page==='6'?'#tablet':location.pathname);window.scrollTo(0,0)
   if(d.page==='4')return run(async()=>{
    s=await api('state');render(4)
    if(b.textContent.includes('Inplannen'))$('#rule')?.scrollIntoView()
