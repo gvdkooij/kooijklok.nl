@@ -2,13 +2,20 @@ import {photo,events,eventLabel} from './display.js'
 const el=x=>document.querySelector(x)
 let s,agenda=[],synced=0,nextRead=0,shown='',lastOK=0,loading=false
 let zoomOut=false
+function birthdayLabel(names){
+ if(!names?.length)return ''
+ if(names.length===1)return '🎂 '+names[0]+' is vandaag jarig!'
+ return '🎂 '+names.slice(0,-1).join(', ')+' en '+names[names.length-1]+' zijn vandaag jarig!'
+}
 function render(){
  const d=new Date(),t=d.toTimeString().slice(0,5),n=s?.night
  const dark=n?.on&&(n.start>n.end?t>=n.start||t<n.end:t>=n.start&&t<n.end)
  document.body.classList.toggle('dark',Boolean(dark))
  const e=agenda.find(x=>Math.max(+x.until,+x.at+60000)>d&&x.at.toDateString()===d.toDateString())
  const message=s?.messageUntil&&+d>=s.messageUntil*1000?'':s?.message
- const items=[message,e&&eventLabel(e)].filter(Boolean)
+ const birthday=s?.birthday
+ const greeting=birthday&&+d<birthday.until*1000?birthdayLabel(birthday.names):''
+ const items=[message,e&&eventLabel(e),greeting].filter(Boolean)
  const h=el('header')
  h.textContent=items[Math.floor(Date.now()/12000)%items.length]||''
  h.hidden=!h.textContent
