@@ -37,6 +37,11 @@ if($action==='tablet-pulse'){
  foreach(explode(' ','saving awake low adb muted micOff vpn internet metered wifi connected') as $k){
   if(is_bool($in[$k]??null))$info[$k]=$in[$k];
  }
+ if($watch&&($info['adb']??false)&&($in['adbPortChecked']??false)===true){
+  $info['adbPortChecked']=true;
+  $port=$in['adbPort']??null;
+  if(is_int($port)&&$port>0&&$port<=65535)$info['adbPort']=$port;
+ }
  foreach(['edges','nightActive','dockReady','dockPins','dockBluetooth'] as $k)if(isset($b[$k]))$info[$k]=!!$b[$k];
  $old=$t['stats']['info']??[];
  if(isset($info['app'])){

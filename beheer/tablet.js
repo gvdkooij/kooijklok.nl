@@ -1,3 +1,10 @@
+function portLabel(d,age){
+ if(age>15)return 'Geen recent rapport'
+ if(d.adb===false)return 'Draadloze ADB staat uit'
+ if(d.adb!==true)return 'Onbekend'
+ if(!d.adbPortChecked)return /^1\.(?:[0-9]|1[0-6])$/.test(d.app)?'App 1.17 of nieuwer nodig':'Wachten op meting'
+ return Number.isInteger(d.adbPort)&&d.adbPort>0&&d.adbPort<=65535?String(d.adbPort):'Nog niet gevonden · controleer op tablet'
+}
 function diagnostics(body){
  const find=id=>body.querySelector('#'+id)
  const area=find('telemetry'), box=find('eventText'), search=find('eventFilter')
@@ -28,7 +35,7 @@ function diagnostics(body){
   }
   const d=t?.info
   find('measured').textContent=t?'Laatste rapport · '+date(Date.now()-age*1000)+(age>45?' · offline, gegevens kunnen verouderd zijn':''):'Wacht op de gekoppelde tablet.'
-  const key=JSON.stringify(t)
+  const key=JSON.stringify([t,age>15])
   if(previous===key)return
   previous=key
   if(!d){area.textContent='Uitgebreide gegevens vanaf Kooijklok 1.14.';return}
@@ -37,6 +44,7 @@ function diagnostics(body){
    h.textContent=title;card.append(h,dl)
    for(const [name,value] of Object.entries(rows)){
     const dt=document.createElement('dt'),dd=document.createElement('dd')
+    if(name==='ADB-verbindingspoort')dd.id='adbPortValue'
     dt.textContent=name;dd.textContent=value??'—';dl.append(dt,dd)
    }
    return card
@@ -73,7 +81,7 @@ function diagnostics(body){
   }),group('Wifi en netwerk',{
    'Wifi':d.connected?'Verbonden':d.wifi?'Niet verbonden':'Uit of onbekend','Netwerknaam':d.ssid||'Niet beschikbaar',
    'Lokaal IP':d.ip,'Signaal':unit(d.rssi,'dBm'),'Frequentie':unit(d.freq,'MHz'),'Wifi-linksnelheid':unit(d.speed,'Mbit/s'),
-   'Internet bevestigd':yes(d.internet),'VPN actief':yes(d.vpn),'Datalimiet volgens Android':yes(d.metered),'Draadloze ADB':yes(d.adb)
+   'Internet bevestigd':yes(d.internet),'VPN actief':yes(d.vpn),'Datalimiet volgens Android':yes(d.metered),'Draadloze ADB':yes(d.adb),'ADB-verbindingspoort':portLabel(d,age)
   }),location,group('Systeem',{
    'Tablet':d.model,'Android':d.os,'Beveiligingspatch':d.patch,'Kooijklok':d.app,'Tijdzone':d.zone,
    'Sinds opstarten':d.uptime==null?null:Math.floor(d.uptime/86400)+' d '+Math.floor(d.uptime/3600)%24+' u '+Math.floor(d.uptime/60)%60+' min',
@@ -185,7 +193,7 @@ export function tablet(body,s,api,toast,monitor){
  el('details').textContent=[{clock:'Klok',map:'Taxikaart',alert:'Aankomstwaarschuwing',taxi:'Afstand',photo:'Foto',message:'Klok met bericht',night:'Nachtstand',background:'App op achtergrond',offline:'Lokale klok'}[t.screen],{auto:'Rooster',wake:'Altijd aan',dark:'Zwart'}[t.mode],t.battery+'% accu'+(t.charging?' (laadt op)':''),t.locked?'Aanraking geblokkeerd':'Aanraking vrij','Volume '+t.volume+'%','Licht '+t.brightness+'%',t.baby?'Babyfoonvenster open':''].filter(Boolean).join(' · ')
  if(!init){body.querySelectorAll('[data-setting]').forEach(x=>x.value=t[x.dataset.setting]);init=true}
  }else el('details').textContent=''
- }catch(e){if(!done){clearFrame('Geen verbinding');el('measured').textContent='Geen verbinding · laatste gegevens kunnen verouderd zijn';el('connection').textContent=e.message}}
+ }catch(e){if(!done){clearFrame('Geen verbinding');if(el('adbPortValue'))el('adbPortValue').textContent='Geen verbinding';el('measured').textContent='Geen verbinding · laatste gegevens kunnen verouderd zijn';el('connection').textContent=e.message}}
  if(!done&&!document.hidden)timer=setTimeout(poll,2000)
  }
  function visibility(){

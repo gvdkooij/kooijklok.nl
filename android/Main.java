@@ -33,8 +33,10 @@ public class Main extends Activity {
  AlertDialog menu;
  EditText pin;
  Button link;
+ private AdbPort adbPort;
  public void onCreate(Bundle b){
   super.onCreate(b);
+  adbPort=new AdbPort(getSystemService(android.net.nsd.NsdManager.class),h);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   audio=getSystemService(AudioManager.class);
   prefs=getSharedPreferences("clock",0);record("Kooijklok geopend");
@@ -60,7 +62,7 @@ public class Main extends Activity {
  }
  protected void onResume(){super.onResume();front=true;Edges.owner=this;syncLock();if(a10){quiet();restartDock();}}
  protected void onPause(){cancelFix();if(a10)taxiLed.cancel();front=false;if(Edges.owner==this){Edges.owner=null;Edges.set(false);}end();super.onPause();}
- protected void onDestroy(){if(watchingPower)unregisterReceiver(power);h.removeCallbacksAndMessages(null);io.shutdownNow();if(clock!=null)clock.destroy();super.onDestroy();}
+ protected void onDestroy(){adbPort.close();if(watchingPower)unregisterReceiver(power);h.removeCallbacksAndMessages(null);io.shutdownNow();if(clock!=null)clock.destroy();super.onDestroy();}
  public void onBackPressed(){if(cam!=null)end();else if(!locked||key.isEmpty())options();}
  public boolean dispatchTouchEvent(MotionEvent e){
   if(clock!=null&&((cam==null&&locked)||(cam!=null&&(e.getY()<stop.getTop()||e.getY()>stop.getBottom()||e.getX()<stop.getLeft()||e.getX()>stop.getRight())))){immerse();return true;}
@@ -553,6 +555,14 @@ public class Main extends Activity {
   final Bitmap frame=snapshot;
   io.execute(()->{
    readings(data,watching);
+   try{
+    JSONObject info=data.getJSONObject("info");
+    int port=adbPort.read(watching&&info.optBoolean("adb"),info.optString("ip"));
+    if(watching){
+     info.put("adbPortChecked",true);
+     if(port>0)info.put("adbPort",port);
+    }
+   }catch(Exception ignored){}
    if(frame!=null){
     try{
      ByteArrayOutputStream bytes=new ByteArrayOutputStream();

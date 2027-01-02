@@ -49,6 +49,8 @@ adb shell input keyevent KEYCODE_HOME
 
 ### Geïnstalleerde versie op 27 december 2026
 
+Versie 1.17 (versionCode 18) voegt in Beheer → Tablet → Wifi en netwerk de ADB-verbindingspoort toe. Gebruik de bestaande ondertekeningssleutel. Alleen bij geopend tabletoverzicht en ingeschakelde draadloze ADB probeert de app de lokale TLS-poort te lezen, met DNS-SD voor het eigen wifi-adres als tweede mogelijkheid. Geen koppelpoort of automatische activering. Controleer op de tablet tegen IP address & port, ook na herstart. Een gevonden poort bewijst geen bereikbaarheid via Tailscale. Bij ontbrekende meting blijft handmatige controle nodig.
+
 Versie 1.16 (versionCode 17) volgt op 1.15 (versionCode 16). De blauwe indicator vanaf 1.9 toont dat de klok opstart en verdwijnt binnen tien seconden. Controleer de accustatus apart. Controleer vóór bouwen het manifest en de broncode.  Installeer geen oudere build over 1.11.
 
 ### Dockstatus vanaf 1.15
